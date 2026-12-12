@@ -70,6 +70,8 @@ std::vector<int> z_match(const Text& text, const Pattern& pattern) {
       z = blueberry::z_algorithm(Prefix{pattern, matched + std::min(matched, m - matched)});
       if (matched == n) return z;
     }
+    if (matched == m && z[1] == m - 1)
+      while (i + m < n && pattern[m - 1] == text[i + m]) lengths[i++] = m;
     lengths[i] = matched;
     int offset = 1;
     while (--matched && z[offset] != matched) {
