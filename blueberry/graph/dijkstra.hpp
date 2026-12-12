@@ -152,8 +152,9 @@ ShortestPathResult<Cost> dijkstra_impl(
       for (const auto& edge : graph[v]) {
         Cost candidate{};
         if constexpr (std::is_integral_v<Cost>) {
-          if (distance[edge.to] <= current_distance ||
-              +edge.cost >= distance[edge.to] - current_distance) continue;
+          if constexpr (std::is_unsigned_v<Cost>)
+            if (distance[edge.to] <= current_distance) continue;
+          if (+edge.cost >= distance[edge.to] - current_distance) continue;
           candidate = current_distance + edge.cost;
         } else {
           candidate = current_distance + edge.cost;

@@ -47,7 +47,7 @@ int main() {
 <details class="api-operation" id="components" markdown="1">
 <summary><code>vector&lt;vector&lt;int&gt;&gt; complement_components(const vector&lt;vector&lt;int&gt;&gt;& graph)</code> — O(N+M)</summary>
 
-各頂点をちょうど一度含む連結成分配列を返します。成分内部の頂点順は探索順です。未訪問の連結リストを走査し、削除された頂点は一回、残る頂点は元グラフの辺に対応づけることで線形時間になります。
+各頂点をちょうど一度含む連結成分配列を返します。成分内部の頂点順は探索順です。未訪問頂点を配列で管理し、走査しながら順序を保って前方に詰めます。取り除く頂点は各1回、残す頂点は元グラフの辺に対応づけられるため線形時間です。未訪問頂点がなくなると探索を終了します。
 
 {% raw %}
 ```cpp

@@ -58,7 +58,7 @@ assert(ids.size() == 2);
 ```
 {% endraw %}
 
-注意点: 入力は変更・保持せず、返却vectorは独立に所有されます。辺番号はint、隣接位置はsize_tです。計算量は最悪値で償却クエリではありません。
+注意点: 入力は変更・保持せず、返却vectorは独立に所有されます。辺番号はintです。有向では始点順の入力を直接使い、それ以外は始点別に辺番号を連続配置します。無向では各辺の両端ごとに次の辺番号を記録します。計算量は最悪値で償却クエリではありません。
 </details>
 
 <details class="library-notes" markdown="1">
@@ -68,7 +68,7 @@ assert(ids.size() == 2);
 
 [CP-AlgorithmsのDFS閉路復元](https://lib.cp-algorithms.com/cp-algo/graph/cycle.hpp.html) と
 [CP-Algorithmsの再帰DFS実装](https://cp-algorithms.com/graph/finding-cycle.html)
-を調査し、三色DFSと親辺番号による独自の非再帰実装を採用。コードの転用はありません。
+を調査し、DFSの深さと進入辺番号を使い、スタック上の閉路部分を取り出す非再帰実装を採用。コードの転用はありません。
 Library Checker [Cycle Detection](https://judge.yosupo.jp/problem/cycle_detection) /
 [Undirected](https://judge.yosupo.jp/problem/cycle_detection_undirected)、乱択による推移閉包・DSU比較、20万頂点の道で検証します。
 候補比較と測定条件は [graph-batch-two](https://github.com/blueberry1001/Blueberry-library/blob/main/benchmark/graph-batch-two.md) を参照。
