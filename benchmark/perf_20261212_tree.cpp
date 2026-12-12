@@ -36,14 +36,16 @@ S mapping(S f, S x, int n) { return x + f * n; }
 using ETT = blueberry::EulerTourTree<S, add, zero, S, mapping, add, zero>;
 
 int main(int argc, char** argv) {
-  if (argc != 5 && argc != 6) return 2;
+  if (argc < 5 || argc > 7) return 2;
   const string target = argv[1], shape = argv[2];
   const int n = stoi(argv[3]), repeats = stoi(argv[4]);
   if (n <= 0 || n > numeric_limits<int>::max() / 4 || repeats <= 0) return 2;
   if (shape != "path" && shape != "star" && shape != "balanced" &&
       shape != "random" && shape != "shuffled") return 2;
+  const int qcount = argc == 7 ? stoi(argv[6]) : n;
+  if (qcount <= 0 || (qcount != n && target != "linear" && target != "hld")) return 2;
   const bool dynamic = target == "mixed" || target == "vertex" || target == "update";
-  mt19937 rng(argc == 6 ? stoul(argv[5]) : 20261212);
+  mt19937 rng(argc >= 6 ? stoul(argv[5]) : 20261212);
   vector<int> label(n), parent(n, -1);
   iota(label.begin(), label.end(), 0);
   if (shape == "shuffled") shuffle(label.begin() + 1, label.end(), rng);
@@ -107,8 +109,8 @@ int main(int argc, char** argv) {
       tree[u].push_back(v);
       tree[v].push_back(u);
     }
-    queries.resize(n);
-    answers.resize(n);
+    queries.resize(qcount);
+    answers.resize(qcount);
     for (auto& q : queries)
       q = {int(rng() % n), int(rng() % n), int(rng() % Mint::mod()), int(rng() % Mint::mod())};
   }
@@ -143,7 +145,7 @@ int main(int argc, char** argv) {
       auto start = std::clock();
       blueberry::LinearLCA lca(tree);
       auto built = std::clock();
-      for (int i = 0; i < n; ++i) answers[i] = lca.lca(queries[i][0], queries[i][1]);
+      for (int i = 0; i < qcount; ++i) answers[i] = lca.lca(queries[i][0], queries[i][1]);
       ops += std::clock() - built;
       build += built - start;
     } else if (target == "hld") {
@@ -153,7 +155,7 @@ int main(int argc, char** argv) {
       atcoder::fenwick_tree<long long> fenwick(n);
       for (int v = 0; v < n; ++v) fenwick.add(hld.in(v), a[v].val());
       start = std::clock();
-      for (int i = 0; i < n; ++i) {
+      for (int i = 0; i < qcount; ++i) {
         auto [u, v, x, y] = queries[i];
         if (i % 2) fenwick.add(hld.in(u), x);
         else {

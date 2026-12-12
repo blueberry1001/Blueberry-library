@@ -16,12 +16,11 @@ class HeavyLightDecomposition {
         root_(root),
         parent_(n_, -1),
         subtree_size_(n_, 1),
-        nodes_(n_),
-        vertex_at_(n_) {
+        nodes_(n_) {
     assert(n_ > 0);
     assert(0 <= root && root < n_);
 
-    std::vector<int> order(n_), heavy(n_, -1);
+    std::vector<int> order(n_);
     int count = 1;
     order[0] = root;
     parent_[root] = root;
@@ -34,14 +33,26 @@ class HeavyLightDecomposition {
         parent_[to] = v;
         order[count++] = to;
       }
+      single_chain_ &= count - i <= 2;
     }
     assert(count == n_);
+    if (single_chain_) {
+      vertex_at_ = std::move(order);
+      for (int i = 0; i < n_; ++i) {
+        const int v = vertex_at_[i];
+        nodes_[v] = {i, i, 0, root_};
+        subtree_size_[v] = n_ - i;
+      }
+      return;
+    }
+    std::vector<int> heavy(n_, -1);
     for (int i = n_ - 1; i > 0; --i) {
       const int v = order[i], p = parent_[v];
       subtree_size_[p] += subtree_size_[v];
       if (heavy[p] == -1 || subtree_size_[heavy[p]] <= subtree_size_[v]) heavy[p] = v;
     }
 
+    vertex_at_.resize(n_);
     auto& right = vertex_at_;
     right[root] = n_;
     for (int i = 1; i < n_; ++i) {
@@ -87,7 +98,7 @@ class HeavyLightDecomposition {
 
   int in(int v) const {
     check_vertex(v);
-    return nodes_[v].in;
+    return single_chain_ ? n_ - subtree_size_[v] : nodes_[v].in;
   }
 
   int out(int v) const {
@@ -163,6 +174,13 @@ class HeavyLightDecomposition {
   void path_query(int u, int v, F&& f, bool edge = false) const {
     check_vertex(u);
     check_vertex(v);
+    auto finish = [&](int x, int y) {
+      if (!edge || x != y) invoke(f, std::min(x, y) + static_cast<int>(edge), std::max(x, y) + 1, x > y);
+    };
+    if (single_chain_) {
+      finish(in(u), in(v));
+      return;
+    }
     int tail[std::numeric_limits<int>::digits], count = 0;
     while (nodes_[u].head_in != nodes_[v].head_in) {
       if (nodes_[u].in > nodes_[v].in) {
@@ -173,10 +191,7 @@ class HeavyLightDecomposition {
         v = nodes_[v].head_parent;
       }
     }
-    const bool reversed = nodes_[u].in > nodes_[v].in;
-    if (reversed) std::swap(u, v);
-    const int left = nodes_[u].in + static_cast<int>(edge);
-    if (left <= nodes_[v].in) invoke(f, left, nodes_[v].in + 1, reversed);
+    finish(nodes_[u].in, nodes_[v].in);
     while (count) {
       v = tail[--count];
       invoke(f, nodes_[v].head_in, nodes_[v].in + 1, false);
@@ -220,6 +235,7 @@ class HeavyLightDecomposition {
 
   int n_;
   int root_;
+  bool single_chain_ = true;
   std::vector<int> parent_;
   std::vector<int> subtree_size_;
   struct Node { int depth, in, head_in, head_parent; };

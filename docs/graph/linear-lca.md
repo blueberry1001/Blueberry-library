@@ -33,8 +33,9 @@ Nを頂点数とすると、構築・メモリO(N)、各操作O(1)です。
 ## 概要・前提 {#概要前提}
 
 - `1 <= N <= INT_MAX/2`、頂点番号は`[0,N)`です。距離はintに収まります。
-- 計算量はword RAMで比較・整数操作をO(1)とします。反復 DFS の訪問順に深さと親を各 N 個並べ、深さ列に LinearRMQ を構築します。
-- 異なる頂点の 0 始まりの訪問番号を `l < r` とすると、区間 `(l, r]` は LCA の真の子孫だけを含み、後の頂点へ向かう LCA の子を必ず含みます。よって最小深さの頂点の親が LCA です。同一頂点のときはその頂点を返します。
+- 計算量はword RAMで比較・整数操作をO(1)とします。反復 DFS で初めて訪れた順に頂点を並べ、各頂点の親の訪問番号を記録します。根の親は根とします。
+- 異なる頂点の 0 始まりの訪問番号を `l < r` とすると、区間 `(l, r]` は LCA の真の子孫だけを含み、後の頂点へ向かう LCA の子を必ず含みます。そのため、この区間の親の訪問番号の最小値が LCA の訪問番号です。同一頂点のときはその頂点を返します。
+- 親の訪問番号の列を、N のビット長以上の最小の 2 冪を幅とするブロックに分けます。同一ブロック内は LinearRMQ を使い、複数ブロックをまたぐときは両端の累積最小値と中間の完全なブロックの Sparse Table を参照します。ブロック数が O(N/log(N+1)) なので、追加する表の構築・格納量は O(N) です。
 - 入力木は構築後に破棄でき、辺・根の動的変更はできません。返り値は値で、参照の無効化はありません。Dは代入先の旧保持要素数です。
 - 既存のdoubling LCA・Sparse Table LCAは変更しません。
 
@@ -196,6 +197,6 @@ assert(t.distance(2,3)==3);
 
 ## 出典・検証 {#出典検証}
 
-[Bender–Farach-Colton 論文](https://www3.cs.stonybrook.edu/~bender/newpub/BenderFa00-lca.pdf) の Euler tour/RMQ 帰着と既存 LowestCommonAncestorRMQ を比較。本実装では DFS で最初に訪問したときだけ深さを記録し、LinearRMQ を使います。公式 `lca` を `verify/graph/linear-lca.test.cpp` で検証。ランダム木・星・パスを親登りと BFS 距離で比較する。
+[Bender–Farach-Colton 論文](https://www3.cs.stonybrook.edu/~bender/newpub/BenderFa00-lca.pdf) の Euler tour/RMQ 帰着と既存 LowestCommonAncestorRMQ を比較。本実装では親の訪問番号を使い、LinearRMQ とブロック単位の Sparse Table を組み合わせます。公式 `lca` を `verify/graph/linear-lca.test.cpp` で検証。ランダム木・星・パスを親登りと BFS 距離で比較する。
 
 </details>
