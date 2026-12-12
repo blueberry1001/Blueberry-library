@@ -416,6 +416,133 @@ hld.edge_query(2, 3, [&](int left, int right) {
 
 </details>
 
+<details class="library-notes" id="directed-edge-composition" markdown="1">
+<summary>実践例　辺の向きで変わる関数合成と、Euler Tour ＋ LCA で足りる条件</summary>
+
+### 根からの累積値で解けるか {#root-prefix}
+
+木の形を固定し、`w = lca(u, v)` とします。ここでの Euler Tour は部分木を連続区間にする DFS の訪問順です。
+
+- 辺の重みが両方向で同じなら、根からの辺の和 `D` でパス和は `D[u] + D[v] - 2 * D[w]` です。辺の重みが Δ 増えると、子側の頂点 `c` の部分木だけ `D` が Δ 増えます。Euler Tour の区間 `[in(c), out(c))` に加算するには、0 で初期化した長さ N+1 の Fenwick Tree で `in(c)` に Δ、`out(c)` に −Δ を加えます。初期値に `bit.sum(0, in(v)+1)` を足すと現在の `D[v]` になります。更新と一点取得は各 O(log N) です。HLD の `in` と `out` も使えます。
+- 関数がすべて可逆で、現在の根からの累積値が分かる場合も打ち消しが使えます。根から v への合成を `F[v]`、v から根への合成を `G[v]` として、`G[u]`、`G[w]⁻¹`、`F[w]⁻¹`、`F[v]` の順に適用します。これで w と根の間の余分な移動が打ち消されます。特に各辺の往路と復路が互いの逆関数なら、LCA を使わずに `F[v](F[u]⁻¹(x))` で求まります。
+- 下の例では両方向の関数を独立に決め、逆関数を持たない定数関数も許します。例えば `0 → 1` が常に 0 なら、`1 → 2` を `2x` から `3x` に変えても、根 0 から 1, 2 への合成はどちらも定数 0 のままです。根からの合成と LCA だけでは `1 → 2` の答えを復元できません。
+
+### ACL segtree 1 本で両向きを持つ {#both-directions}
+
+親から子を `down`、子から親を `up` として、入力時と更新時に関数の向きをそろえます。
+`M::op(f, g)` は f を先に、g を後に適用します。隣り合う区間 L, R を下るときは L → R、上るときは R → L の順で合成します。
+
+`edge_query` は始点から順に区間を返し、LCA の親辺を既に除いています。**長さ 1 の区間でも** `reversed` が真なら `up`、偽なら `down` を使います。同じ頂点への質問では関数を一度も適用せず、入力値がそのまま答えです。
+
+頂点数 N、操作数 Q は 1 以上 200000 以下とします。頂点・辺番号は 0 始まりで、係数と x は 0 以上 998244353 未満です。計算は 998244353 を法とし、`ax+b` は `a != 0` のときに限り可逆です。構築と空間は O(N)、辺の更新は O(log N)、パスの質問は O(log² N) です。
+
+- 初めに `N Q` と、入力順に N−1 本の辺 `u v a b c d` を読みます。u → v は `ax+b`、v → u は `cx+d` です。
+- 続く Q 行の `0 i a b c d` は辺 i の両方向の関数を、初めの入力と同じ向きで置き換えます。
+- `1 u v x` は u から v へ順に関数を適用した結果を出力します。
+
+{% raw %}
+```cpp
+#include <iostream>
+#include <utility>
+#include <vector>
+#include <atcoder/modint>
+#include <atcoder/segtree>
+#include "blueberry/algebra/monoids.hpp"
+#include "blueberry/graph/heavy-light-decomposition.hpp"
+using M = blueberry::monoid::AffineComposition<atcoder::modint998244353>;
+struct Both { M::S down, up; };
+Both join(Both l, Both r) { return {M::op(l.down, r.down), M::op(r.up, l.up)}; }
+Both unit() { return {M::e(), M::e()}; }
+Both read_pair() {
+  int a, b, c, d;
+  std::cin >> a >> b >> c >> d;
+  return {{a, b}, {c, d}};
+}
+int main() {
+  std::ios::sync_with_stdio(false);
+  std::cin.tie(nullptr);
+  int n, q;
+  std::cin >> n >> q;
+  struct Edge { int u, v; Both f; };
+  std::vector<Edge> edges(n - 1);
+  std::vector<std::vector<int>> g(n);
+  for (auto& [u, v, f] : edges) {
+    std::cin >> u >> v;
+    f = read_pair();
+    g[u].push_back(v);
+    g[v].push_back(u);
+  }
+  blueberry::HLD hld(g);
+  auto orient = [&](Edge e) {
+    if (hld.parent(e.u) == e.v) std::swap(e.f.down, e.f.up);
+    return e.f;
+  };
+  std::vector<Both> init(n, unit());
+  for (auto e : edges) init[hld.edge_index(e.u, e.v)] = orient(e);
+  atcoder::segtree<Both, join, unit> seg(init);
+  while (q--) {
+    int type;
+    std::cin >> type;
+    if (type == 0) {
+      int i;
+      std::cin >> i;
+      auto& e = edges[i];
+      e.f = read_pair();
+      seg.set(hld.edge_index(e.u, e.v), orient(e));
+    } else {
+      int u, v, x;
+      std::cin >> u >> v >> x;
+      hld.edge_query(u, v, [&](int l, int r, bool reversed) {
+        auto p = seg.prod(l, r);
+        auto f = reversed ? p.up : p.down;
+        x = (f.a * x + f.b).val();
+      });
+      std::cout << x << '\n';
+    }
+  }
+}
+```
+{% endraw %}
+
+入力例
+
+{% raw %}
+```text
+4 9
+0 1 0 0 1 0
+2 1 1 3 2 0
+1 3 3 1 4 5
+1 0 2 1
+1 1 2 1
+1 2 3 1
+1 3 2 1
+1 2 2 7
+0 1 1 3 3 0
+1 0 2 1
+1 1 2 1
+1 3 2 1
+```
+{% endraw %}
+
+出力例
+
+{% raw %}
+```text
+0
+2
+13
+18
+7
+0
+3
+27
+```
+{% endraw %}
+
+更新前の `2 → 1 → 3` は `1 → 4 → 13`、反対方向の `3 → 1 → 2` は `1 → 9 → 18` です。辺 1 の更新で `1 → 2` が `3x` に変わり、最後の質問では `1 → 9 → 27` になります。
+
+</details>
+
 <details class="api-operation" id="single-vertex-query" markdown="1">
 <summary><code>hld.vertex_query(v, f) const</code> — O(1) callback</summary>
 
