@@ -1,0 +1,45 @@
+import csv
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+cases = [
+    (64, 64, "min", 64, 25),
+    (512, 512, "uniform", 1, 25),
+    (2048, 2048, "uniform", 1, 25),
+    (100000, 100000, "min", 1000, 100),
+    (100000, 100000, "uniform", 1, 100),
+    (100000, 100000, "uniform", 1, 50),
+    (300000, 30000, "uniform", 1, 25),
+]
+
+
+def run(compiler, base, tmp):
+    src = Path(__file__).with_name("bench.cpp").read_text()
+    src = src.replace("argc != 6", "argc != 7").replace("rng(1729)", "rng(std::strtoull(argv[6], nullptr, 10))")
+    src = src.replace("30000 /", "300000 /")
+    (tmp / "seed.cpp").write_text(src)
+    for name, root in [("pr98", base), ("head", ".")]:
+        subprocess.run([compiler, "-std=gnu++20", "-O2", "-DNDEBUG", "-I", root,
+                        tmp / "seed.cpp", "-o", tmp / name], check=True)
+    out = csv.writer(sys.stdout, lineterminator="\n")
+    out.writerow(["n", "q", "shape", "gap", "add_pct", "seed", "version", "build_ms", "ops_ms",
+                  "total_ms", "checksum"])
+    for case in cases:
+        for seed in range(31):
+            checks = set()
+            for name in (["pr98", "head"] if seed % 2 else ["head", "pr98"]):
+                fields = subprocess.check_output([tmp / name, *map(str, case), str(seed)], text=True).split()
+                checksum, build, ops = fields
+                checks.add(checksum)
+                if len(checks) != 1:
+                    raise ValueError(f"output mismatch for {case} with {seed}")
+                if seed:
+                    out.writerow([*case, seed, name, build, ops, round(float(build) + float(ops), 8), checksum])
+        sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as work:
+        run(sys.argv[1], sys.argv[2], Path(work))
