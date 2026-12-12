@@ -1,0 +1,80 @@
+#include "old.hpp"
+#include "blueberry/data-structure/double-ended-priority-queue.hpp"
+#include <cstdlib>
+#include <iostream>
+#include <random>
+#include <vector>
+
+struct Item {
+  int key, id;
+  Item(int k, int i):key(k),id(i){}
+  bool operator==(const Item&) const = default;
+};
+struct Order {
+  bool reverse;
+  bool operator()(const Item& a, const Item& b) const { return reverse?a.key>b.key:a.key<b.key; }
+};
+using A = oldberry::DoubleEndedPriorityQueue<Item, Order>;
+using B = blueberry::DoubleEndedPriorityQueue<Item, Order>;
+long long steps, mismatches, wrong_keys;
+bool equal(const A& a, const B& b) {
+  ++steps;
+  if (a.size()!=b.size() || a.empty()!=b.empty()) std::abort();
+  if (a.empty()) return true;
+  if (a.min().key!=b.min().key || a.max().key!=b.max().key) ++wrong_keys;
+  if (a.min()==b.min() && a.max()==b.max()) return true;
+  ++mismatches;
+  return false;
+}
+void pop(A& a,B& b,bool high) {
+  if (high) {a.pop_max();b.pop_max();}
+  else {a.pop_min();b.pop_min();}
+}
+int main() {
+  long long total=0, initial_bad=0, paths=0, bad_paths=0, bad_random=0;
+  bool shown=false;
+  for (int n=0,power=1;n<=10;++n,power*=3) {
+    for (int code=0;code<power;++code) {
+      std::vector<Item> v;
+      for (int i=0,t=code;i<n;++i,t/=3) v.emplace_back(t%3,i);
+      for (bool rev : {false,true}) {
+        ++total;
+        A init(v, Order{rev}); B curr(v,Order{rev});
+        if (!equal(init,curr)) {
+          ++initial_bad;
+          if (!shown) {
+            std::cout<<"initial mismatch n="<<n<<" reverse="<<rev<<" keys:";
+            for(auto x:v) std::cout<<" "<<x.key;
+            std::cout<<" min ids "<<init.min().id<<" vs "<<curr.min().id<<" max ids "<<init.max().id<<" vs "<<curr.max().id<<'\n';
+            shown=true;
+          }
+        }
+        for (int pattern : {0,1023,341,682,code%1024}) {
+          A a=init;B b=curr;
+          bool ok=true;
+          for (int i=0;i<n;++i) {
+            ok &= equal(a,b);
+            pop(a,b,(pattern>>i)&1);
+          }
+          ok &= equal(a,b);
+          ++paths;
+          bad_paths += !ok;
+        }
+      }
+    }
+  }
+  for (bool rev:{false,true}) {
+    std::mt19937 rng(20261212);
+    A a(Order{rev}); B b(Order{rev});
+    for(int i=0;i<500000;++i) {
+      if(a.empty() || (a.size()<500 && rng()%2)) {
+        Item x(rng()%5,i);
+        a.push(x); b.push(x);
+      } else pop(a,b,rng()%2);
+      bad_random += !equal(a,b);
+    }
+  }
+  std::cout<<"initial "<<initial_bad<<"/"<<total<<" drainage "<<bad_paths<<"/"<<paths
+           <<" mixed "<<bad_random<<"/1000000 ID mismatches "<<mismatches<<" key mismatches "<<wrong_keys<<" steps "<<steps<<'\n';
+  return mismatches!=0;
+}

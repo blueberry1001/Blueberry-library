@@ -7,7 +7,6 @@
 #include <vector>
 
 namespace blueberry {
-// Min-max heap: even-depth nodes are minima, odd-depth nodes are maxima.
 template <class T, class Compare = std::less<T>>
 class DoubleEndedPriorityQueue {
   std::vector<T> data_;
@@ -24,19 +23,46 @@ class DoubleEndedPriorityQueue {
     }
   }
   void descend(std::size_t i, bool low) {
-    while (i < data_.size() / 2) {
-      std::size_t best = i;
-      for (std::size_t j = 2 * i + 1; j <= 2 * i + 2 && j < data_.size(); ++j)
-        if (better(j, best, low)) best = j;
-      for (std::size_t j = 4 * i + 3; j <= 4 * i + 6 && j < data_.size(); ++j)
-        if (better(j, best, low)) best = j;
-      if (best == i) break;
+    if (low) descend_level<true>(i);
+    else descend_level<false>(i);
+  }
+  template <bool low>
+  void descend_level(std::size_t i) {
+    const std::size_t n = data_.size();
+    const std::size_t full = n > 3 ? (n - 3) / 4 : 0;
+    while (i < full) {
+      const std::size_t g = 4 * i + 3;
+      const std::size_t left = g + better(g + 1, g, low);
+      const std::size_t right = g + 2 + better(g + 3, g + 2, low);
+      const std::size_t best = better(right, left, low) ? right : left;
+      if (!better(best, i, low)) return;
+      const std::size_t child = 2 * i + 1;
+      if (!better(best, child, low)) {
+        std::swap(data_[i], data_[child]);
+        return;
+      }
+      if (!better(best, child + 1, low)) {
+        std::swap(data_[i], data_[child + 1]);
+        return;
+      }
       std::swap(data_[i], data_[best]);
-      if (best < 4 * i + 3) break;
       const std::size_t parent = (best - 1) / 2;
       if (better(parent, best, low)) std::swap(data_[parent], data_[best]);
       i = best;
     }
+    if (i >= n / 2) return;
+    const std::size_t child = 2 * i + 1;
+    std::size_t best = i;
+    if (better(child, best, low)) best = child;
+    if (child + 1 < n && better(child + 1, best, low)) best = child + 1;
+    if (child < n / 2)
+      for (std::size_t j = 2 * child + 1; j < n; ++j)
+        if (better(j, best, low)) best = j;
+    if (best == i) return;
+    std::swap(data_[i], data_[best]);
+    if (best <= child + 1) return;
+    const std::size_t parent = (best - 1) / 2;
+    if (better(parent, best, low)) std::swap(data_[parent], data_[best]);
   }
   std::size_t max_index() const {
     return data_.size() == 1 ? 0 : data_.size() == 2 || compare_(data_[2], data_[1]) ? 1 : 2;
@@ -80,4 +106,4 @@ class DoubleEndedPriorityQueue {
   void clear() { data_.clear(); }
   void reserve(std::size_t capacity) { data_.reserve(capacity); }
 };
-}  // namespace blueberry
+}
