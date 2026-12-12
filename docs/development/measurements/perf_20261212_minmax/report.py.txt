@@ -1,0 +1,75 @@
+import ast
+import csv
+from decimal import Decimal
+from itertools import product
+from pathlib import Path
+from statistics import median
+import sys
+
+
+def cases(mode):
+    if mode == "syn":
+        tree = ast.parse(Path(__file__).with_name("run.py.txt").read_text())
+        rows = next(ast.literal_eval(s.value) for s in tree.body if isinstance(s, ast.Assign)
+                    and s.targets[0].id == "cases")
+        return [f"{m}/{n}/{q}" for m, n, q in rows]
+    return ["example_00"] + [f"{name}_{i:02}" for name, count in [
+        ("random_n_max_q_max", 2), ("random_n_max_q_max_many_pop", 2),
+        ("random_n_max_q_max_only_type01", 2), ("random_n_max_q_max_small_value", 2),
+        ("random_n_zero_q_max", 1), ("random_small", 4), ("random_small_only_type01", 4),
+    ] for i in range(count)]
+
+
+def report(path, metric):
+    mode = path.name.split("-")[0]
+    labels = cases(mode)
+    runs = range(1, {"official": 8, "assert": 4, "alternatives": 4, "syn": 10}[mode] + 1)
+    versions = ["head", "multiset", "two-heaps", "fastset"] if mode == "alternatives" else ["main", "head"]
+    data = {}
+    checks = {}
+    with path.open() as f:
+        for row in csv.DictReader(f):
+            case = "/".join(row[k] for k in ("mode", "n", "q")) if mode == "syn" else row["case"]
+            i = int(row["run"])
+            key = (case, i, row["version"])
+            if key in data:
+                raise ValueError(key)
+            if mode == "syn":
+                if checks.setdefault((case, i), row["checksum"]) != row["checksum"]:
+                    raise ValueError(key)
+                build, ops = Decimal(row["build_ms"]), Decimal(row["op_ms"])
+                t = build + ops if metric == "cpu_ms" else Decimal(row[metric])
+            else:
+                t = Decimal(row[metric])
+            if t < 0 or not t.is_finite() or int(row["rss_kib"]) <= 0:
+                raise ValueError(row)
+            data[key] = t
+    if data.keys() != set(product(labels, runs, versions)):
+        raise ValueError("missing or unexpected sample")
+
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerow(["case", "metric", "version", "median", "min", "max", "delta_percent", "wins_vs_first"])
+    def emit(name, group):
+        ref = None
+        for ver in versions:
+            combine = max if metric == "rss_kib" else sum
+            x = [combine(data[c, i, ver] for c in group) for i in runs]
+            if ref is None:
+                ref = x
+            delta = round((median(x) / median(ref) - 1) * 100, 2) if median(ref) else ""
+            writer.writerow([name, metric, ver, median(x), min(x), max(x),
+                             delta, sum(a < b for a, b in zip(x, ref))])
+    for case in labels:
+        emit(case, [case])
+    if mode != "syn":
+        for name in ["large", "small", "many_pop", "small_value", "only_type01"]:
+            if name in ("large", "small"):
+                group = [c for c in labels if c.startswith("random_n") == (name == "large")]
+            else:
+                group = [c for c in labels if c.startswith("random_n") and name in c]
+            emit(name, group)
+    emit("total", labels)
+
+
+if __name__ == "__main__":
+    report(Path(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else "cpu_ms")
