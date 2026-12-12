@@ -30,7 +30,10 @@ Count count_subsequences(const Sequence& sequence) {
     if (n >= 256) {
       using U = std::make_unsigned_t<Symbol>;
       Symbol low = sequence[0], high = low;
-      const std::uintmax_t limit = std::min({std::size_t(65535), n / 2, std::size_t(262144) / sizeof(Count)});
+      constexpr bool compact = std::is_trivially_copyable_v<Count> && sizeof(Count) <= sizeof(std::size_t);
+      const std::uintmax_t limit = compact
+          ? 2 * std::min(n, std::vector<Count>().max_size() / 2) - 1
+          : std::min({std::size_t(65535), n / 2, std::size_t(262144) / sizeof(Count)});
       bool narrow = true;
       for (std::size_t k = 1; k <= 8; ++k) {
         Symbol x = sequence[k == 8 ? n - 1 : n / 8 * k];
@@ -38,11 +41,13 @@ Count count_subsequences(const Sequence& sequence) {
         if (x > high) high = x;
         if (static_cast<std::uintmax_t>(static_cast<U>(U(high) - U(low))) > limit) { narrow = false; break; }
       }
-      for (std::size_t i = 1; narrow && i < n; ++i) {
-        Symbol x = sequence[i];
-        if (x < low) low = x;
-        if (x > high) high = x;
-        if (static_cast<std::uintmax_t>(static_cast<U>(U(high) - U(low))) > limit) narrow = false;
+      if (narrow) {
+        for (std::size_t i = 1; i < n; ++i) {
+          Symbol x = sequence[i];
+          if (x < low) low = x;
+          if (x > high) high = x;
+        }
+        narrow = static_cast<std::uintmax_t>(static_cast<U>(U(high) - U(low))) <= limit;
       }
       if (narrow) {
         const auto width = static_cast<std::size_t>(static_cast<U>(U(high) - U(low))) + 1;
