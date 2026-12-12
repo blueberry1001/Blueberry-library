@@ -29,6 +29,15 @@ struct MutableRing {
   MutableRing& operator-=(const MutableRing& x) { value -= x.value; return *this; }
   friend MutableRing operator*(MutableRing& a, MutableRing& b) { return MutableRing(a.value * b.value); }
 };
+struct Triangular {
+  unsigned a, b, c;
+  void operator+=(const Triangular& x) { a += x.a; b += x.b; c += x.c; }
+  void operator-=(const Triangular& x) { a -= x.a; b -= x.b; c -= x.c; }
+  friend Triangular operator*(Triangular& x, Triangular& y) {
+    return {x.a * y.a, x.a * y.b + x.b * y.c, x.c * y.c};
+  }
+  bool operator==(const Triangular&) const = default;
+};
 unsigned long long seed;
 int trial;
 void check(bool ok, const char* what) {
@@ -158,6 +167,19 @@ int main(int argc,char** argv) {
     assigned=std::move(moved);check(moved.rows()==0&&moved.cols()==0,"move assign empty");
     check(assigned.rows()==n&&assigned.cols()==m,"move shape");
     const auto&constant=a;if(n&&m)check(constant(0,0)==a(0,0),"const accessor");
+  }
+  for (int bits : {0, 7, 8, 11}) {
+    const int n = 1 << bits;
+    std::vector<Triangular> a(n), b(n), expected(n);
+    auto next = [&]() -> unsigned { return rng(); };
+    for (auto& x : a) x = {next(), next(), next()};
+    for (auto& x : b) x = {next(), next(), next()};
+    for (int mask = 0; mask < n; ++mask)
+      for (int i = mask;; i = (i - 1) & mask) {
+        expected[mask] += a[i] * b[mask ^ i];
+        if (!i) break;
+      }
+    check(blueberry::subset_convolution(a, b) == expected, "subset triangular matrices");
   }
   std::cout<<"PASS algebra-expansion seed="<<seed<<'\n';
 }
