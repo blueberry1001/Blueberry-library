@@ -399,6 +399,7 @@ fps logarithm = f.log(100);  // f[0] == 1
 <summary><code>fps f.sqrt(n = f.size()) / f.sqrt_with(root, n)</code> — O(M(N) log N)</summary>
 
 平方根の定数項をTonelli--Shanks法で求め、Newton反復で `g^2 = f (mod x^n)` を解きます。
+非零の定数項について、法が4で割って1余る場合は冪乗の途中結果を平方剰余の判定と初期値の両方に使い、ACL内部の `primitive_root` を平方非剰余に使います。
 反復ごとに `g` の逆級数も伸ばし、`(f - g²)/(2g)` の上位だけを加えます。
 `x^n` 未満にある最初の非零項の次数が奇数、またはその係数に平方根がない場合は空級数を返します。
 `x^n` 以上の項は存在判定に影響しません。成功時はちょうど `n` 項を返します。

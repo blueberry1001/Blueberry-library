@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <bit>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -17,12 +18,23 @@ namespace fps_detail {
 
 template <class Mint>
 inline void ntt(std::vector<Mint>& a) {
-  atcoder::internal::butterfly(a);
+  if constexpr ((Mint::mod() - 1) % 4 == 0) atcoder::internal::butterfly(a);
+  else if (a.size() == 2) {
+    const Mint x = a[0];
+    a[0] += a[1];
+    a[1] = x - a[1];
+  }
+}
+
+template <class Mint>
+inline void intt_raw(std::vector<Mint>& a) {
+  if constexpr ((Mint::mod() - 1) % 4 == 0) atcoder::internal::butterfly_inv(a);
+  else ntt(a);
 }
 
 template <class Mint>
 inline void intt(std::vector<Mint>& a) {
-  atcoder::internal::butterfly_inv(a);
+  intt_raw(a);
   const Mint inv_size = -Mint((Mint::mod() - 1) / static_cast<int>(a.size()));
   for (Mint& value : a) value *= inv_size;
 }
@@ -32,18 +44,18 @@ std::optional<Mint> mod_sqrt(Mint value) {
   const std::int64_t mod = Mint::mod();
   if (value == Mint(0)) return Mint(0);
   if (mod == 2) return value;
-  if (value.pow((mod - 1) / 2) != Mint(1)) return std::nullopt;
-  if (mod % 4 == 3) return value.pow((mod + 1) / 4);
-
-  std::int64_t q = mod - 1;
-  int twos = 0;
-  while ((q & 1) == 0) q >>= 1, ++twos;
-
-  Mint non_residue = Mint(2);
-  while (non_residue.pow((mod - 1) / 2) == Mint(1)) ++non_residue;
-  Mint c = non_residue.pow(q);
-  Mint x = value.pow((q + 1) / 2);
-  Mint t = value.pow(q);
+  if (mod % 4 == 3) {
+    const Mint root = value.pow((mod + 1) / 4);
+    if (root * root != value) return std::nullopt;
+    return root;
+  }
+  const int twos = std::countr_zero(static_cast<unsigned>(mod - 1));
+  const auto q = (mod - 1) >> twos;
+  const Mint half = value.pow(q / 2);
+  Mint x = value * half, t = x * half, quartic = t;
+  for (int i = 2; i < twos; ++i) quartic *= quartic;
+  if (quartic != Mint(1) && quartic != Mint(-1)) return std::nullopt;
+  Mint c = Mint(atcoder::internal::primitive_root<Mint::mod()>).pow(q);
   int order = twos;
   while (t != Mint(1)) {
     int i = 1;
@@ -324,11 +336,11 @@ struct FormalPowerSeries : std::vector<Mint> {
  private:
   static void inverse_step(FPS& error, const FPS& transformed, FPS& inverse, int next) {
     const int m = static_cast<int>(error.size());
-    atcoder::internal::butterfly_inv(error);
+    fps_detail::intt_raw(error);
     std::fill_n(error.begin(), m / 2, Mint(0));
     fps_detail::ntt(error);
     for (int i = 0; i < m; ++i) error[i] *= transformed[i];
-    atcoder::internal::butterfly_inv(error);
+    fps_detail::intt_raw(error);
     const Mint scale = Mint((Mint::mod() - 1) / m), factor = -scale * scale;
     for (int i = m / 2; i < next; ++i) inverse[i] = error[i] * factor;
   }
@@ -526,13 +538,13 @@ struct FormalPowerSeries : std::vector<Mint> {
       for (int i = 1; i < std::min(size, m); ++i) error[i] = (*this)[i] * i;
       fps_detail::ntt(error);
       for (int i = 0; i < m; ++i) error[i] *= transformed[i];
-      atcoder::internal::butterfly_inv(error);
+      fps_detail::intt_raw(error);
       for (int i = 0; i < count; ++i) error[i] = error[i] * inverse_numbers[m] - result[i] * i;
       error.resize(count);
       error.resize(z);
       fps_detail::ntt(error);
       for (int i = 0; i < z; ++i) error[i] *= inverse_transform[i];
-      atcoder::internal::butterfly_inv(error);
+      fps_detail::intt_raw(error);
       for (int i = 0; i < count; ++i) {
         error[i] *= scale * inverse_numbers[m + i];
         if (m + i < size) error[i] += (*this)[m + i];
@@ -545,7 +557,7 @@ struct FormalPowerSeries : std::vector<Mint> {
         fps_detail::ntt(transformed);
       }
       for (int i = 0; i < z; ++i) error[i] *= transformed[i];
-      atcoder::internal::butterfly_inv(error);
+      fps_detail::intt_raw(error);
       for (int i = 0; i < count; ++i) result[m + i] = error[i] * scale;
     }
     return result;

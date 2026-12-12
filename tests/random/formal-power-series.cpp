@@ -263,6 +263,15 @@ int main(int argc, char** argv) {
       check("mod_pow", a, residue, a.mod_pow(exponent, b));
     }
   }
+  using f7 = blueberry::FPS<atcoder::static_modint<7>>;
+  for (int x = 0; x < 7; ++x) {
+    auto root = f7{x}.sqrt();
+    if (x == 3 || x == 5 || x == 6) {
+      if (!root.empty()) return 1;
+    } else if (root.size() != 1 || root[0] * root[0] != x) return 1;
+  }
+  using f1e9 = blueberry::FPS<atcoder::static_modint<1000000007>>;
+  if (f1e9{1, -1}.inv(64) != f1e9(64, 1)) return 1;
   check_fps_boundaries<atcoder::modint998244353>(seed);
   check_fps_boundaries<atcoder::static_modint<12289>>(seed);
 }
