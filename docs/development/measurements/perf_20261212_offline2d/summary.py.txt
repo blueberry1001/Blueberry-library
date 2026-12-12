@@ -1,0 +1,26 @@
+import collections
+import csv
+import statistics
+import sys
+
+times = collections.defaultdict(list)
+checksums = collections.defaultdict(dict)
+with open(sys.argv[1]) as source:
+    for row in csv.DictReader(source):
+        case = (row["points"], row["distribution"], row["operation"])
+        index = int(row["run"])
+        key = case + (row["version"],)
+        if len(times[key]) + 1 != index:
+            raise ValueError(f"out of order {key} {index}")
+        if checksums[case].setdefault(index, row["checksum"]) != row["checksum"]:
+            raise ValueError(f"mismatch {case} {index}")
+        times[key].append(float(row["cpu_ms"]))
+
+out = csv.writer(sys.stdout, lineterminator="\n")
+out.writerow(["points", "distribution", "operation", "version", "median_ms", "min_ms", "max_ms", "samples_ms", "checksums"])
+for case, samples in times.items():
+    common = checksums[case[:-1]]
+    if len(common) != len(samples) or case[:-1] + ("main",) not in times:
+        raise ValueError(f"missing samples for {case}")
+    out.writerow([*case, round(statistics.median(samples), 6), min(samples), max(samples),
+                  " ".join(map(str, samples)), " ".join(common.values()) if case[-1] == "main" else ""])
