@@ -1,0 +1,20 @@
+#include "blueberry/math/linear-recurrence.hpp"
+#include <random>
+#include <iostream>
+#include <ctime>
+#include <cstdlib>
+using M=atcoder::modint998244353;
+int main(){
+  for (int d : {1,8,16,24,30,31,32,33,36,39,40,41,45,48,50,56,59,60,61,63,64,65,120,512}) for(uint64_t k:{(uint64_t)d, (uint64_t)1000000000000000000}) {
+    const int r=std::max(1, (k==d?100000:12000)/(d*d+16));
+    std::mt19937 rng(d);
+    std::vector<M> a(d),c(d);
+    for(auto& x:a)x=rng();
+    for(auto& x:c)x=rng();
+    auto t=clock();
+    uint64_t h=0;
+    for(int i=0;i<r;++i)h+=blueberry::linear_recurrence_kth(a,c,k).val();
+    auto elapsed=clock()-t;
+    std::cout<<d<<" "<<(k==d)<<" "<<r<<" "<<h<<" "<<elapsed*1e6/CLOCKS_PER_SEC/r<<"\n";
+  }
+}

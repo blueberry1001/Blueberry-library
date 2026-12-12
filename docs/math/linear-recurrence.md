@@ -16,7 +16,7 @@ documentation_of: //blueberry/math/linear-recurrence.hpp
 | 操作 | 計算量 |
 | --- | --- |
 | [`berlekamp_massey`](#berlekamp-massey) | O(N²) |
-| [`Mint`](#kth) | O(M(d) log(k+1))、k&lt;dはO(1) |
+| [`linear_recurrence_kth`](#kth) | O(M(d) log(k+1))、k&lt;dはO(1) |
 
 <!-- library-implementation -->
 
@@ -103,7 +103,7 @@ assert(blueberry::linear_recurrence_kth(initial, coefficients, 1'000'000'000'000
 <details class="library-notes" markdown="1">
 <summary>応用例　有向グラフの長さ K の歩道数</summary>
 
-[Educational DP Contest R – Walk](https://atcoder.jp/contests/dp/tasks/dp_r) で求めるのは、長さ $K$ の歩道の全始点・終点にわたる合計です。隣接行列を $A$、全要素が1の列ベクトルを $u$ とすると、答えは $s_K=u^T A^K u$ です。$N$ 頂点のとき、Cayley–Hamilton の定理から $s_t$ は次数 $N$ 以下の線形漸化式に従います。法 1000000007 は素数なので、$s_0$ から $2N$ 項を求めれば BM で復元できます。任意の短い観測列からの外挿とは前提が異なります。
+[Educational DP Contest R – Walk](https://atcoder.jp/contests/dp/tasks/dp_r) で求めるのは、長さ $K$ の歩道の全始点・終点にわたる合計です。隣接行列を $A$、全要素が1の列ベクトルを $u$ とすると、答えは $s_K=u^T A^K u$ です。$N$ 頂点のとき、Cayley–Hamilton の定理から $s_t$ は次数 $N$ 以下の線形漸化式に従います。法 1000000007 は素数なので、$s_0$ から $2N$ 項を求めれば BM で復元できます。実際、得られた次数 $d \le N$ の漸化式の誤差列も $s_t$ のシフトの線形結合なので、同じ特性多項式による漸化式を満たします。先頭 $2N-d \ge N$ 個の誤差が0であることから、以降の誤差もすべて0です。
 
 {% raw %}
 ```cpp
