@@ -1,0 +1,56 @@
+import csv
+import filecmp
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+
+def execute(binary, source, dest, expected):
+    with source.open("rb") as data, dest.open("wb") as result:
+        start = time.perf_counter_ns()
+        with subprocess.Popen([binary], stdin=data, stdout=result) as child:
+            _, status, usage = os.wait4(child.pid, 0)
+            child.returncode = os.waitstatus_to_exitcode(status)
+        elapsed = (time.perf_counter_ns() - start) / 1e6
+    if child.returncode != 0 or not filecmp.cmp(dest, expected, shallow=False):
+        raise RuntimeError(f"{binary} failed on {source}")
+    return round(elapsed, 3), round((usage.ru_utime + usage.ru_stime) * 1000, 3), usage.ru_maxrss
+
+
+def run(compiler, baseline, work, repeats, problems=None):
+    src = Path("verify/data-structure/point-add-rectangle-sum.test.cpp") if problems else Path(__file__).with_name("bench.cpp")
+    for name, inc in [("main", baseline), ("head", ".")]:
+        subprocess.run([compiler, "-std=gnu++20", "-O2", "-DNDEBUG", "-I", inc, src, "-o", work / name], check=True)
+    out = csv.writer(sys.stdout, lineterminator="\n")
+    if problems:
+        out.writerow(["case", "run", "version", "wall_ms", "cpu_ms", "rss_kib"])
+        p = problems / "data_structure" / "point_add_rectangle_sum"
+        cases = ["max_random_00", "many_points_00", "many_queries_00", "power_of_2_00", "xy_concentrate_00"]
+    else:
+        out.writerow(["points", "distribution", "operation", "run", "version", "cpu_ms", "checksum"])
+        cases = ["synthetic"]
+    for case in cases:
+        for i in range(repeats + 1):
+            checks = {}
+            for v in (("main", "head") if i % 2 == 0 else ("head", "main")):
+                if problems:
+                    stats = execute(work / v, p / "in" / (case + ".in"), work / "res", p / "out" / (case + ".out"))
+                    if i:
+                        out.writerow([case, i, v, *stats])
+                else:
+                    data = subprocess.check_output([work / v, str(10000 + i), "20000"], text=True)
+                    for row in data.splitlines():
+                        n, dist, op, ms, check = row.split()
+                        if checks.setdefault((n, dist, op), check) != check:
+                            raise RuntimeError(f"mismatch {n} {dist} {op} seed={10000+i}")
+                        if i:
+                            out.writerow([n, dist, op, i, v, ms, check])
+                sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        run(sys.argv[1], Path(sys.argv[2]), Path(tmp), int(sys.argv[3]), Path(sys.argv[4]) if len(sys.argv) == 5 else None)
