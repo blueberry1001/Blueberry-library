@@ -41,6 +41,7 @@ N=列/本文長、M=パターン長、K=一致数です。接頭辞関数はO(N)
 int main() {
   assert((blueberry::prefix_function(std::string("ababa")) == std::vector<int>{0, 0, 1, 2, 3}));
   assert((blueberry::kmp_search(std::string("ababa"), std::string("aba")) == std::vector<int>{0, 2}));
+  assert((blueberry::kmp_search(std::vector<int>{2, 2, 0, 1}, std::vector<short>{0, 1}) == std::vector<int>{2}));
 }
 ```
 {% endraw %}

@@ -55,7 +55,11 @@ int main() {
   blueberry::AhoCorasick<> ac;
   int he = ac.add("he"), she = ac.add("she"), empty = ac.add("");
   assert(ac.add("he") == he);
+  auto copy = ac;
+  int e = copy.add("e");
+  copy.build();
   ac.build();
+  assert(copy.link(he) == e && ac.link(he) == 0);
   auto counts = ac.count("shehe");
   assert(counts[he] == 2 && counts[she] == 1 && counts[empty] == 6);
   int state = 0;
