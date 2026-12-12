@@ -31,12 +31,7 @@ class FenwickTree {
   }
 
   void add(int index, const T& value) {
-    const auto n = static_cast<std::size_t>(n_);
-    if (n <= block) {
-      for (int i = index; i < n_; i |= i + 1) data_[i] += value;
-    } else {
-      for (std::size_t i = index; i < n; i |= i + 1) data_[pos(i)] += value;
-    }
+    for (std::size_t i = index; i < static_cast<std::size_t>(n_); i |= i + 1) data_[pos(i)] += value;
   }
 
   T prefix_sum(int right) const {
@@ -66,17 +61,21 @@ class FenwickTree {
     int index = 0;
     T current{};
     int step = static_cast<int>(std::bit_floor(static_cast<unsigned>(n_)));
-    auto search = [&](auto map) {
-      for (; step; step >>= 1) {
-        const int next = index + step;
-        if (next <= n_ && current + data_[map(next - 1)] < target) {
-          index = next;
-          current += data_[map(next - 1)];
-        }
+    for (; step >= static_cast<int>(block); step >>= 1) {
+      const int next = index + step;
+      if (next <= n_ && current + data_[pos(next - 1)] < target) {
+        index = next;
+        current += data_[pos(next - 1)];
       }
-    };
-    if (static_cast<std::size_t>(n_) <= block) search([](int i) { return i; });
-    else search(pos);
+    }
+    const auto first = data_.cbegin() + (pos(index) - index);
+    for (; step; step >>= 1) {
+      const int next = index + step;
+      if (next <= n_ && current + first[next - 1] < target) {
+        index = next;
+        current += first[next - 1];
+      }
+    }
     return index == n_ ? n_ : index + 1;
   }
 
