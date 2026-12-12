@@ -40,4 +40,45 @@ std::vector<int> z_algorithm(const Sequence& sequence) {
   return z;
 }
 
+template <class Text, class Pattern>
+std::vector<int> z_match(const Text& text, const Pattern& pattern) {
+  const int n = static_cast<int>(text.size()), m = std::min(n, static_cast<int>(pattern.size()));
+  std::vector<int> lengths(n);
+  if (m == 0) return lengths;
+  if (m == 1) {
+    for (int i = 0; i < n; ++i) lengths[i] = pattern[m - 1] == text[i] ? 1 : 0;
+    return lengths;
+  }
+  struct Prefix {
+    const Pattern& p;
+    int n;
+    int size() const { return n; }
+    decltype(auto) operator[](int i) const { return p[i]; }
+  };
+  std::vector<int> z;
+  for (int i = 0, matched = 0; i < n;) {
+    if (matched == 0) {
+      while (i < n) {
+        if (pattern[matched] == text[i]) break;
+        ++i;
+      }
+      if (i == n) break;
+      matched = 1;
+    }
+    while (matched < m && i + matched < n && pattern[matched] == text[i + matched]) ++matched;
+    if (matched > 1 && matched > static_cast<int>(z.size())) {
+      z = blueberry::z_algorithm(Prefix{pattern, matched + std::min(matched, m - matched)});
+      if (matched == n) return z;
+    }
+    lengths[i] = matched;
+    int offset = 1;
+    while (--matched && z[offset] != matched) {
+      lengths[i + offset] = std::min(z[offset], matched);
+      ++offset;
+    }
+    i += offset;
+  }
+  return lengths;
+}
+
 }
