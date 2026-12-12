@@ -67,3 +67,28 @@ python3 scripts/check_cpp.py random "$d"/tests/*.cpp --random-runs 5
 CXXFLAGS="-O1 -fsanitize=address,undefined -fno-sanitize-recover=all" \
   python3 scripts/check_cpp.py random "$d"/tests/*.cpp --compiler clang++ --standard gnu++23 --random-runs 5
 ```
+
+## 公式入力でのプロセス全体の比較
+
+共通基準と変更後（9516290）の既存 verify ドライバを同じ GCC 14.2、GNU++20、-O2 -DNDEBUG でビルドした。
+公式問題リポジトリ 6a94d97d96c5857de0c4b2a96ff85b49062ce9d3 で生成した入力と期待出力を使用し、
+毎回ファイルに出力して期待出力とバイト単位で照合した。初回の1組を除き交互に5組。
+プロセス起動、標準入出力、構築、操作、破棄を含む。照合時間は含まない。
+スクリプトは Linux 用。RSS は wait4 の ru_maxrss で、小規模な場合は exec 前のメモリも含み得る。
+
+```sh
+d=docs/development/measurements/perf_20261212_ds
+problems=/path/to/library-checker-problems
+python3 "$problems/generate.py" "$problems"/data_structure/{point_set_range_composite,point_add_range_sum,range_chmin_chmax_add_range_sum,range_kth_smallest,static_range_frequency,staticrmq,point_add_rectangle_sum}/info.toml
+taskset -c 2 python3 "$d/official.py.txt" g++ "$work/base" "$problems" >"$work/official.csv"
+```
+
+[最初の8条件](results/official-first.csv)は重み付き版の追加前。
+最大ランダム入力の実時間中央値で Beats が570.790→215.352 ms、Range Kth Smallest が138.192→113.075 ms。
+Point Set Range Composite は266.139→255.304 ms、Point Add Range Sum は125.659→126.933 ms、
+Static RMQ は123.669→123.568 ms で、操作単体と同じ割合では縮まらない。
+
+[重み付き版を含めた再計測](results/official.csv)では他の検証と同時に走り、CPU の使用制限の影響が大きい。
+最初の計測と時間を混ぜず、この回だけの比較とした。最大ランダム入力の重み付き版で
+CPU 時間中央値433.485→355.187 ms、実時間中央値679.105→534.479 ms、最大RSSの中央値41936→32976 KiB。
+Beats の同条件では最大RSSの中央値90624→35968 KiB。全出力は一致した。
