@@ -23,7 +23,8 @@ struct Matrix {
 int main(int argc, char** argv) {
   const auto seed = argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 20261117;
   std::mt19937_64 rng(seed);
-  std::vector<int> sizes{0, 1, 2, 31, 127, 511, 512, 513, 1023, 1024, 1025};
+  std::vector<int> sizes{0, 1, 2, 31, 127, 511, 512, 513, 1023, 1024, 1025,
+                         3, 4, 9, 10, 25, 26, 128, 129, 130, 131, 132, 256, 257, 258};
   for (int n : sizes) {
     std::vector<Matrix> a(n), b(n), gcd(n), lcm(n);
     for (auto& v : a) for (auto& x : v.x) x = rng() % 17;
@@ -35,6 +36,26 @@ int main(int argc, char** argv) {
     }
     if (blueberry::gcd_convolution(a, b) != gcd || blueberry::lcm_convolution(a, b) != lcm) {
       std::cerr << "seed=" << seed << " n=" << n << '\n'; return 1;
+    }
+  }
+  for (int n : {0, 1, 2, 3, 4, 9, 10, 127, 128, 129, 130, 131, 132, 17161, 17162, 65537}) {
+    std::vector<std::uint64_t> a(n), d(n), m(n);
+    for (auto& x : a) x = rng();
+    if (n) d[0] = m[0] = a[0];
+    for (int i = 1; i < n; ++i) for (int j = i; j < n; j += i) {
+      d[j] += a[i];
+      m[i] += a[j];
+    }
+    auto x = a, y = a;
+    blueberry::divisor_zeta(x);
+    blueberry::multiple_zeta(y);
+    if (x != d || y != m) {
+      std::cerr << "zeta seed=" << seed << " n=" << n << '\n'; return 1;
+    }
+    blueberry::divisor_mobius(x);
+    blueberry::multiple_mobius(y);
+    if (x != a || y != a) {
+      std::cerr << "mobius seed=" << seed << " n=" << n << '\n'; return 1;
     }
   }
 }
