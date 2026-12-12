@@ -51,26 +51,36 @@ Mint linear_recurrence_kth(const std::vector<Mint>& initial,
   assert(d < static_cast<std::size_t>(std::numeric_limits<int>::max()) / 2);
   std::size_t length = 1;
   while (length < 2 * d + 1) length *= 2;
-  assert((Mint::mod() - 1) % length == 0);
+  constexpr bool can_ntt = (Mint::mod() - 1) % 128 == 0;
+  const bool direct = !can_ntt || (Mint::mod() - 1) % length != 0;
   std::vector<Mint> q(d + 1);
   q[0] = 1;
   for (std::size_t j = 0; j < d; ++j) q[j + 1] = -coefficients[j];
-  auto p = atcoder::convolution(initial, q);
-  p.resize(d);
+  std::vector<Mint> p;
+  if (direct || d <= 60) {
+    p = initial;
+    for (std::size_t i = 0; i < d; ++i)
+      for (std::size_t j = 1; i + j < d; ++j) p[i + j] += initial[i] * q[j];
+  } else if constexpr (can_ntt) {
+    p = atcoder::convolution(initial, q);
+    p.resize(d);
+  }
   while (k) {
     const std::size_t n = std::min<std::uint64_t>(d + 1, (k >> 1) + 1);
-    if (q.size() <= 60) {
+    if (direct || q.size() <= 52) {
       std::vector<Mint> a(n), b(n);
       for (std::size_t i = 0; i < q.size(); ++i) {
         const Mint x = i & 1 ? -q[i] : q[i];
         for (std::size_t j = (i ^ k) & 1; j < p.size() && i + j < 2 * n; j += 2)
           a[(i + j) / 2] += p[j] * x;
-        for (std::size_t j = i & 1; j < q.size() && i + j < 2 * n; j += 2)
-          b[(i + j) / 2] += q[j] * x;
+        if (i < n) b[i] += q[i] * x;
+        const Mint twice = x + x;
+        for (std::size_t j = i & 1; j < i && i + j < 2 * n; j += 2)
+          b[(i + j) / 2] += q[j] * twice;
       }
       p.swap(a);
       q.swap(b);
-    } else {
+    } else if constexpr (can_ntt) {
       while (length / 4 >= q.size()) length /= 2;
       p.resize(length);
       q.resize(length);

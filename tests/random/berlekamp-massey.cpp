@@ -1,5 +1,4 @@
 #include <algorithm>
-#include <bit>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
@@ -74,7 +73,7 @@ template<class M> void check(const vector<M>& sequence, unsigned long long seed,
 template<class Mint>
 void check_kth_boundaries(uint64_t seed) {
   mt19937_64 rng(seed);
-  for (int d : {59, 60, 61, 63, 64, 65, 119, 120, 121, 127, 128, 129, 255, 256, 257}) {
+  for (int d : {1, 2, 3, 8, 50, 51, 52, 53, 58, 59, 60, 61, 63, 64, 65, 119, 120, 121, 127, 128, 129, 255, 256, 257}) {
     vector<Mint> a(d), c(d);
     for (auto& x : a) x = rng();
     for (auto& x : c) x = rng();
@@ -87,7 +86,6 @@ void check_kth_boundaries(uint64_t seed) {
       exit(1);
     };
     check(d - 1, a.back());
-    if ((Mint::mod() - 1) % bit_ceil(2u * d + 1)) continue;
     auto v = a;
     for (int i = d; i <= 4 * d + 1; ++i) {
       Mint x = 0;
@@ -130,4 +128,6 @@ int main(int argc, char** argv) {
   }
   check_kth_boundaries<atcoder::modint998244353>(seed);
   check_kth_boundaries<atcoder::static_modint<257>>(seed);
+  check_kth_boundaries<atcoder::modint1000000007>(seed);
+  check_kth_boundaries<atcoder::static_modint<2>>(seed);
 }
