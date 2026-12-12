@@ -80,6 +80,108 @@ int main() {
 ```
 {% endraw %}
 
+<details class="library-notes" id="weighted-independent-set" markdown="1">
+<summary>実践例　頂点の重みを更新して最大重み独立集合を求める</summary>
+
+[Luogu P4719](https://www.luogu.com.cn/problem/P4719) の形式で、隣接する 2 頂点を同時に選ばないときの重みの総和の最大値を更新ごとに出力します。空集合も選べるので、全頂点が負なら答えは 0 です。
+
+部分木の答えを `best`、その根を選ばない場合の答えを `skip` とします。親を選ばなければ各子の `best` を、選べば各子の `skip` を足せます。そこで `rake` は成分ごとの和、単位元は `(0, 0)` です。
+
+現在の頂点の重みを `w`、light child だけを集めた値を `light` とし、`a = light.best`、`b = w + light.skip` と置きます。
+heavy child の値が `(B, S)` なら、現在の頂点では次のようになります。
+
+- `best = max(a + B, b + S)`
+- `skip = a + B = max(a + B, a + S)`。常に `B >= S` なので、負の無限大を使わずに書けます。
+
+この 2 行を行列 `[[a, b], [a, a]]` に保存します。`compress` では積を加算、和を最大値に置き換えた行列積（max-plus 積）で、上の行列を左、下の行列を右に置きます。
+完成したパスの末尾には子がいないので、`(0, 0)` を代入します。`edge` は各行の最大値を取って結果を親に渡します。根でも同じ変換で答えを取り出せます。
+
+入力は `N Q`、初期重み N 個、無向辺 `u v` が N−1 行、重みの代入 `v x` が Q 行です。頂点番号は 1 始まりです。
+
+構築は O(N log(N+1)) 以下、更新 1 回は O(log(N+1))、答えの取得は O(1)、空間は O(N) です。各中間値は重複しない頂点の重みの和なので、例えば N ≤ 200000、重みの絶対値 ≤ 10⁹ なら `long long` に収まります。
+
+{% raw %}
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+#include "blueberry/graph/static-top-tree.hpp"
+using ll = long long;
+struct Point { ll best, skip; };
+struct Path { ll m[2][2]; };
+Path vertex(ll w, Point light) {
+  ll a = light.best, b = w + light.skip;
+  return {{{a, b}, {a, a}}};
+}
+Point edge(Path p) {
+  return {std::max(p.m[0][0], p.m[0][1]), std::max(p.m[1][0], p.m[1][1])};
+}
+Path compress(Path top, Path bottom) {
+  Path p;
+  for (int i = 0; i < 2; ++i) for (int j = 0; j < 2; ++j)
+    p.m[i][j] = std::max(top.m[i][0] + bottom.m[0][j], top.m[i][1] + bottom.m[1][j]);
+  return p;
+}
+Point rake(Point x, Point y) { return {x.best + y.best, x.skip + y.skip}; }
+Point point_identity() { return {0, 0}; }
+using Tree = blueberry::StaticTopTree<ll, Path, Point, vertex, edge, compress, rake, point_identity>;
+int main() {
+  std::ios::sync_with_stdio(false);
+  std::cin.tie(nullptr);
+  int n, q;
+  std::cin >> n >> q;
+  std::vector<ll> w(n);
+  for (auto& x : w) std::cin >> x;
+  std::vector<std::vector<int>> g(n);
+  for (int i = 1; i < n; ++i) {
+    int u, v;
+    std::cin >> u >> v;
+    g[u - 1].push_back(v - 1);
+    g[v - 1].push_back(u - 1);
+  }
+  Tree t(g, w);
+  while (q--) {
+    int v;
+    ll x;
+    std::cin >> v >> x;
+    t.set(v - 1, x);
+    std::cout << edge(t.all_prod()).best << '\n';
+  }
+}
+```
+{% endraw %}
+
+入力例
+
+{% raw %}
+```text
+6 3
+12 1 9 3 1 2
+1 2
+1 3
+2 4
+3 5
+1 6
+1 -1
+5 10
+1 12
+```
+{% endraw %}
+
+出力例
+
+{% raw %}
+```text
+14
+15
+25
+```
+{% endraw %}
+
+最後の更新後は頂点 1, 4, 5 を選ぶと 12 + 3 + 10 = 25 です。
+
+</details>
+
 <details class="api-operation" id="construct" markdown="1">
 <summary><code>StaticTopTree(const vector&lt;vector&lt;int&gt;&gt;&amp; tree, const vector&lt;V&gt;&amp; values, int root = 0)</code> — O(N log(N+1))</summary>
 
