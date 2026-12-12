@@ -1,0 +1,42 @@
+set -eu
+root=$PWD
+d=$root/docs/development/measurements/perf_20261212_ds_trials
+w=$1
+main=44daf967395dba1632ad1a25769c32746b4992ac
+pr=4dd25880187ce9ec63ba2deb84b53f9376a3ce65
+git cat-file -e "$pr^{commit}"
+for part in beats trie pst
+do
+  case "$part" in
+    beats) file=segment-tree-beats; base="$pr"; variants="align dirty both pre cmp" ;;
+    trie) file=binary-trie; base="$main"; variants="split" ;;
+    pst) file=persistent-segment-tree; base="$main"; variants="split edge" ;;
+  esac
+  h=blueberry/data-structure/$file.hpp
+  mkdir -p "$w/$part/base/blueberry/data-structure"
+  git show "$main:$h" > "$w/$part/base/$h"
+  if test "$part" = beats; then
+    mkdir -p "$w/beats/pr/blueberry/data-structure"
+    git show "$pr:$h" > "$w/beats/pr/$h"
+  fi
+  for v in $variants
+  do
+    mkdir -p "$w/$part/$v/blueberry/data-structure"
+    git show "$base:$h" > "$w/$part/$v/$h"
+    patch -p1 -d "$w/$part/$v" < "$d/$part/$v.patch.txt"
+  done
+done
+for file in segment-tree-beats binary-trie
+do
+  case "$file" in
+    segment-tree-beats) dest=beats/verify ;;
+    binary-trie) dest=trie/driver ;;
+  esac
+  git show "$main:verify/data-structure/$file.test.cpp" > "$w/$dest.cpp"
+done
+for file in persistent-rectangle-sum persistent-point-set-range-composite
+do
+  git show "$main:verify/data-structure/$file.test.cpp" > "$w/pst/$file.cpp"
+done
+cp "$d/trie/measure.py.txt" "$w/trie/measure.py"
+patch -o "$w/trie/extension.py" "$w/trie/measure.py" < "$d/trie/extension.patch.txt"

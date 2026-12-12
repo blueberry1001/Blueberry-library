@@ -1,0 +1,25 @@
+--- a/blueberry/data-structure/segment-tree-beats.hpp
++++ b/blueberry/data-structure/segment-tree-beats.hpp
+@@ -15 +15 @@
+-  struct Node {
++  struct alignas(64) Node {
+@@ -30,5 +30,14 @@
+-    p.high = std::max(a.high, b.high); p.low = std::min(a.low, b.low);
+-    p.high_count = (a.high == p.high ? a.high_count : 0) + (b.high == p.high ? b.high_count : 0);
+-    p.low_count = (a.low == p.low ? a.low_count : 0) + (b.low == p.low ? b.low_count : 0);
+-    p.second_high = std::max(a.high == p.high ? a.second_high : a.high, b.high == p.high ? b.second_high : b.high);
+-    p.second_low = std::min(a.low == p.low ? a.second_low : a.low, b.low == p.low ? b.second_low : b.low);
++    if (a.high > b.high) {
++      p.high = a.high; p.high_count = a.high_count; p.second_high = std::max(a.second_high, b.high);
++    } else if (a.high < b.high) {
++      p.high = b.high; p.high_count = b.high_count; p.second_high = std::max(a.high, b.second_high);
++    } else {
++      p.high = a.high; p.high_count = a.high_count + b.high_count; p.second_high = std::max(a.second_high, b.second_high);
++    }
++    if (a.low < b.low) {
++      p.low = a.low; p.low_count = a.low_count; p.second_low = std::min(a.second_low, b.low);
++    } else if (a.low > b.low) {
++      p.low = b.low; p.low_count = b.low_count; p.second_low = std::min(a.low, b.second_low);
++    } else {
++      p.low = a.low; p.low_count = a.low_count + b.low_count; p.second_low = std::min(a.second_low, b.second_low);
++    }

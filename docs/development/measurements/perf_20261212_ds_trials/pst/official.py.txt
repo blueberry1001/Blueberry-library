@@ -1,0 +1,39 @@
+import os,time,csv,hashlib,json,subprocess,statistics
+from pathlib import Path
+from collections import defaultdict
+lc=Path(os.environ["LC"])/"data_structure"
+sources={'point_set_range_composite':lc/'point_set_range_composite','rectangle_sum':Path('rectangle_sum')}
+cases=[('rectangle_sum','max_random_00'),('rectangle_sum','xy_concentrate_00'),('point_set_range_composite','max_random_00')]
+for name,root in sources.items():
+ h=json.load(open(root/'hash.json'))
+ for p in sorted((root/'in').glob('*.in')):
+  assert hashlib.sha256(p.read_bytes()).hexdigest()==h[p.name]
+data=defaultdict(lambda:defaultdict(list))
+def go(name,case,cxx,v,rep):
+ root=sources[name]
+ h=json.load(open(root/'hash.json'))
+ with open(root/'in'/(case+'.in'),'rb') as f,open('actual','wb') as out:
+  start=time.monotonic_ns()
+  ch=subprocess.Popen([v+'/'+cxx+'-persistent-'+name.replace('_','-')],stdin=f,stdout=out)
+  _,status,ru=os.wait4(ch.pid,0)
+  wall=(time.monotonic_ns()-start)/1e6
+  ch.returncode=os.waitstatus_to_exitcode(status)
+  assert ch.returncode==0
+  cpu=(ru.ru_utime+ru.ru_stime)*1e3
+ digest=hashlib.sha256(Path('actual').read_bytes()).hexdigest()
+ assert digest==h[case+'.out'],(name,case,cxx,v,digest,h[case+'.out'])
+ data[name,case,cxx][v].append((wall,cpu,ru.ru_maxrss))
+ log.writerow([name,case,cxx,v,rep,round(wall,3),round(cpu,3),ru.ru_maxrss,digest]);fh.flush()
+with open('official.csv','w') as fh:
+ log=csv.writer(fh)
+ log.writerow(['name','case','compiler','variant','rep','wall_ms','cpu_ms','rss_kib','sha256'])
+ for rep in range(3):
+  for i,(name,case) in enumerate(cases):
+   for j,cxx in enumerate(['g++','clang++']):
+    for v in (['base','split'] if (i+j+rep)%2==0 else ['split','base']):
+     go(name,case,cxx,v,rep)
+    print(rep,name,case,cxx,data[name,case,cxx],flush=True)
+ for name,root in sources.items():
+  for p in sorted((root/'in').glob('*.in')):
+   if (name,p.stem) not in cases:
+    go(name,p.stem,'g++','split',0)

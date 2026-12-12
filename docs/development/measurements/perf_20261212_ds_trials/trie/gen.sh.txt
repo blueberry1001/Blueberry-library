@@ -1,0 +1,19 @@
+set -eu
+lc="$LC"
+src=$lc/data_structure/set_xor_min
+git -C "$lc" rev-parse HEAD > lc-rev || true
+cp -r "$src"/gen .; cp "$src"/hash.json .
+echo 'constexpr int MAX_Q = 500000;' >params.h
+mkdir -p in
+cp gen/*.in in/
+for name in random max_random almost_all_insert almost_all_query almost_all_query_close max_ans_small; do
+  g++ -std=gnu++20 -O2 -I"$lc/common" gen/$name.cpp -o gen/$name
+  gen/$name 0 >in/${name}_00.in
+  case "$name" in *random) gen/$name 1 >in/${name}_01.in; gen/$name 2 >in/${name}_02.in;; esac
+done
+python3 - <<'PY'
+import hashlib,pathlib,json
+h=json.load(open('hash.json'))
+for f in sorted(pathlib.Path('in').glob('*.in')):
+ print(f.name, open(f).readline().strip(), hashlib.sha256(f.read_bytes()).hexdigest()==h[f.name])
+PY

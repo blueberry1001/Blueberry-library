@@ -1,0 +1,26 @@
+import sys, subprocess, pathlib, time, resource, statistics
+D=pathlib.Path(__import__('os').environ['LC'])/'data_structure/range_chmin_chmax_add_range_sum'
+variants=sys.argv[3:]
+samples=['max_random_00','random2_00','random3_00','issue_1369_log2_03','small_absolute_values_01']
+if sys.argv[1]!='-': samples=sys.argv[1].split(',')
+if samples==['all']: samples=[p.stem for p in sorted((D/'in').glob('*.in'))]
+N=int(sys.argv[2])
+for sample in samples:
+ fpath=D/'in'/(sample+'.in')
+ out=(D/'out'/(sample+'.out')).read_bytes()
+ results={k:[] for k in variants}
+ for i in range(N):
+  order=variants[i%len(variants):]+variants[:i%len(variants)]
+  if i%2 and len(variants)%2: order=order[::-1]
+  for k in order:
+   with fpath.open('rb') as f:
+    r=resource.getrusage(resource.RUSAGE_CHILDREN)
+    s=time.perf_counter()
+    actual=subprocess.check_output(['./'+k+'.exe'],stdin=f)
+    elapsed=time.perf_counter()-s
+    r2=resource.getrusage(resource.RUSAGE_CHILDREN)
+    cpu=r2.ru_utime+r2.ru_stime-r.ru_utime-r.ru_stime
+    assert actual==out, (sample,k)
+    results[k].append((round(elapsed*1000,2),round(cpu*1000,2)))
+ print(sample,' '.join(f"{k} {tuple(statistics.median(t) for t in zip(*v))}" for k,v in results.items()),flush=True)
+ print(results,file=sys.stderr,flush=True)

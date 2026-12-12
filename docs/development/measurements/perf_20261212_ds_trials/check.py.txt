@@ -1,0 +1,63 @@
+import ast
+import csv
+from pathlib import Path
+from statistics import median
+from itertools import product
+
+
+root = Path(__file__).parent
+cc = ["g++", "clang++"]
+
+
+def require(cond, message):
+    if not cond:
+        raise ValueError(message)
+
+
+def numbers(path, version_names, selected, rounds):
+    answers = {}
+    rows = {}
+    with open(root / path) as f:
+        for r in csv.DictReader(f):
+            case = (r.get("name", ""), r["case"])
+            require(answers.setdefault(case, r["sha256"]) == r["sha256"], case)
+            key = case, r["compiler"], r["variant"], int(r["rep"])
+            require(key not in rows, ("duplicate", key))
+            cpu = float(r["cpu_ms"])
+            require(cpu > 0 and float(r["wall_ms"]) > 0 and int(r["rss_kib"]) > 0, key)
+            rows[key] = cpu
+    require(all(key in rows for key in product(selected, cc, version_names, rounds)), path)
+    for c in cc:
+        for subset in [[x] for x in selected] + [selected]:
+            label = "/".join(subset[0]).lstrip("/") if len(subset) == 1 else "total"
+            def totals(v):
+                return [sum(rows[case, c, v, i] for case in subset) for i in rounds]
+            a = totals(version_names[0])
+            for variant in version_names[1:]:
+                b = totals(variant)
+                rel = median([y / x for x, y in zip(a, b)])
+                print(path, c, label, variant, round(median(a), 3), round(median(b), 3),
+                      round(rel, 3), sum(y < x for x, y in zip(a, b)), len(rounds))
+
+
+for batch, tests, versions in [
+    ("first", ["max_random_00", "random2_00", "random3_00", "issue_1369_log2_03", "small_absolute_values_01"],
+     ["base", "pr", "align", "dirty", "both"]),
+    ("second", ["max_random_00", "random2_00", "issue_1369_log2_03", "small_absolute_values_01"],
+     ["pr", "pre", "cmp"]),
+]:
+    lines = (root / "beats" / (batch + ".raw")).read_text().splitlines()
+    require(len(lines) == len(tests), batch)
+    for case, line in zip(tests, lines):
+        records = ast.literal_eval(line)
+        require(set(versions) == set(records) and all(len(x) == 3 for x in records.values()), case)
+        print("beats", case, {v: median(pair[1] for pair in records[v]) for v in versions})
+
+numbers("trie/all.csv", ["base", "split"],
+        [("", case) for case in ["almost_all_insert_00", "almost_all_query_00",
+                                  "max_random_00", "max_ans_small_00", "random_00"]], range(5))
+cases = [("rectangle_sum", "max_random_00"), ("rectangle_sum", "xy_concentrate_00"),
+         ("point_set_range_composite", "max_random_00")]
+for batch in ["official", "quiet"]:
+    numbers("pst/" + batch + ".csv", ["base", "split"], cases, range(3))
+numbers("pst/repeat.csv", ["base", "split", "edge"], cases, range(1, 7))

@@ -1,0 +1,41 @@
+--- a/blueberry/data-structure/segment-tree-beats.hpp
++++ b/blueberry/data-structure/segment-tree-beats.hpp
+@@ -15 +15 @@
+-  struct Node {
++  struct alignas(64) Node {
+@@ -27,2 +27,2 @@
+-  void pull(int v) {
+-    Node& p = nodes_[v]; const Node& a = nodes_[v * 2]; const Node& b = nodes_[v * 2 + 1];
++  void pull(int v, int right) {
++    Node& p = nodes_[v]; const Node& a = nodes_[v + 1]; const Node& b = nodes_[right];
+@@ -42 +42 @@
+-    build(v * 2, l, mid, values); build(v * 2 + 1, mid, r, values); pull(v);
++    build(v + 1, l, mid, values); build(v + (mid - l) * 2, mid, r, values); pull(v, v + (mid - l) * 2);
+@@ -73 +73 @@
+-      assign_node(v * 2, mid - l, nodes_[v].low); assign_node(v * 2 + 1, r - mid, nodes_[v].low);
++      assign_node(v + 1, mid - l, nodes_[v].low); assign_node(v + (mid - l) * 2, r - mid, nodes_[v].low);
+@@ -77 +77 @@
+-      add_node(v * 2, mid - l, nodes_[v].addition); add_node(v * 2 + 1, r - mid, nodes_[v].addition);
++      add_node(v + 1, mid - l, nodes_[v].addition); add_node(v + (mid - l) * 2, r - mid, nodes_[v].addition);
+@@ -80,2 +80,2 @@
+-    cap_node(v * 2, nodes_[v].high); cap_node(v * 2 + 1, nodes_[v].high);
+-    floor_node(v * 2, nodes_[v].low); floor_node(v * 2 + 1, nodes_[v].low);
++    cap_node(v + 1, nodes_[v].high); cap_node(v + (mid - l) * 2, nodes_[v].high);
++    floor_node(v + 1, nodes_[v].low); floor_node(v + (mid - l) * 2, nodes_[v].low);
+@@ -103,3 +103,3 @@
+-    if (ql < mid) update<Kind>(v * 2, l, mid, ql, qr, value);
+-    if (mid < qr) update<Kind>(v * 2 + 1, mid, r, ql, qr, value);
+-    pull(v);
++    if (ql < mid) update<Kind>(v + 1, l, mid, ql, qr, value);
++    if (mid < qr) update<Kind>(v + (mid - l) * 2, mid, r, ql, qr, value);
++    pull(v, v + (mid - l) * 2);
+@@ -119,3 +119,3 @@
+-    if (qr <= mid) return query<Kind>(v * 2, l, mid, ql, qr);
+-    if (mid <= ql) return query<Kind>(v * 2 + 1, mid, r, ql, qr);
+-    Wide a = query<Kind>(v * 2, l, mid, ql, qr), b = query<Kind>(v * 2 + 1, mid, r, ql, qr);
++    if (qr <= mid) return query<Kind>(v + 1, l, mid, ql, qr);
++    if (mid <= ql) return query<Kind>(v + (mid - l) * 2, mid, r, ql, qr);
++    Wide a = query<Kind>(v + 1, l, mid, ql, qr), b = query<Kind>(v + (mid - l) * 2, mid, r, ql, qr);
+@@ -130 +130 @@
+-    if (n_) { nodes_.resize(2 * std::bit_ceil(values.size())); build(1, 0, n_, values); }
++    if (n_) { nodes_.resize(2 * values.size()); build(1, 0, n_, values); }

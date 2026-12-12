@@ -1,0 +1,58 @@
+--- a/blueberry/data-structure/dynamic-fenwick-tree.hpp
++++ b/blueberry/data-structure/dynamic-fenwick-tree.hpp
+@@ -215 +215 @@
+-    void add(Coord p, T value) { root_ = add_node(root_, p, static_cast<Wide>(value)); }
++    void add(Coord p, T value) { root_ = add_node(root_, p, static_cast<Wide>(value)).first; }
+@@ -294 +294,2 @@
+-    std::size_t add_node(std::size_t v, Coord key, Wide value) {
++    // The second result records height growth, which stops at the first rotation.
++    std::pair<std::size_t, bool> add_node(std::size_t v, Coord key, Wide value) {
+@@ -297 +298,6 @@
+-        return nodes_.size() - 1;
++        return {nodes_.size() - 1, true};
++      }
++      if (nodes_[v].key == key) {
++        nodes_[v].value += value;
++        nodes_[v].sum += value;
++        return {v, false};
+@@ -300,11 +306,10 @@
+-      if (key < nodes_[v].key) {
+-        const std::size_t child = add_node(nodes_[v].left, key, value);
+-        nodes_[v].left = child;
+-      } else if (nodes_[v].key < key) {
+-        const std::size_t child = add_node(nodes_[v].right, key, value);
+-        nodes_[v].right = child;
+-      } else nodes_[v].value += value;
+-      pull(v);
+-      const int balance = height_of(nodes_[v].left) - height_of(nodes_[v].right);
+-      if (balance > 1) {
+-        const std::size_t child = nodes_[v].left;
++      const bool left = key < nodes_[v].key;
++      const auto [child, grew] = add_node(left ? nodes_[v].left : nodes_[v].right, key, value);
++      Node& node = nodes_[v];
++      if (left) node.left = child;
++      else node.right = child;
++      node.sum += value;
++      if (!grew) return {v, false};
++
++      const int lh = height_of(node.left), rh = height_of(node.right);
++      if (lh - rh > 1) {
+@@ -312,2 +317,2 @@
+-          nodes_[v].left = rotate(child, false);
+-        return rotate(v, true);
++          node.left = rotate(child, false);
++        return {rotate(v, true), false};
+@@ -315,2 +320 @@
+-      if (balance < -1) {
+-        const std::size_t child = nodes_[v].right;
++      if (rh - lh > 1) {
+@@ -318,2 +322,2 @@
+-          nodes_[v].right = rotate(child, true);
+-        return rotate(v, false);
++          node.right = rotate(child, true);
++        return {rotate(v, false), false};
+@@ -321 +325,3 @@
+-      return v;
++      const int old = node.height;
++      node.height = 1 + std::max(lh, rh);
++      return {v, node.height != old};

@@ -1,0 +1,11 @@
+--- a/measure.py
++++ b/measure.py
+@@ -37 +37 @@
+-with open('run.csv','w') as fh:
++with open('extension.csv','w') as fh:
+@@ -40 +40 @@
+- for rep in range(3):
++ for rep in range(3,5):
+@@ -42 +42 @@
+-   if rep and name not in repeated: continue
++   if name not in repeated or name+'.in' not in h: continue

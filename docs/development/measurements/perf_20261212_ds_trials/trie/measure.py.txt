@@ -1,0 +1,61 @@
+import pathlib, statistics, sys, csv, json, hashlib, os, resource, time, random, subprocess
+from collections import defaultdict
+P=pathlib.Path
+h=json.load(open('hash.json'))
+cases=[]
+for f in sorted(P('in').glob('*.in')):
+ assert hashlib.sha256(f.read_bytes()).hexdigest()==h[f.name],f
+ cases.append(f.stem)
+assert len(cases)==12
+def synthetic():
+ rng=random.Random(20261212)
+ for name,n in [('small',10000),('churn',100000),('duplicate',100000)]:
+  queries=[]
+  if name=='small':
+   for i in range(n):
+    typ = 0 if not i else rng.randrange(3)
+    x = rng.randrange(1024)
+    if typ==1 and x==queries[0][1]: typ=2
+    queries.append((typ,x))
+  if name=='churn':
+   keys=rng.sample(range(1<<30),n//4)
+   queries=[(0,x) for x in keys]
+   for x in keys:
+    queries.extend([(2,x^1),(1,x),(0,x^7)])
+  if name=='duplicate':
+   for i in range(n):
+    a=rng.randrange(512)*2
+    queries.append((0,a) if i%5<3 else (1,a+1) if i%5==3 else (2,(1<<30)-1-a))
+  assert len(queries)==n
+  with open(f'in/{name}.txt','w') as out:
+   print(n,file=out)
+   for t,x in queries: print(t,x,file=out)
+  cases.append(name)
+synthetic()
+repeated={'small','churn','duplicate','random_00','max_random_00','almost_all_insert_00','max_ans_small_00','almost_all_query_00'}
+vals=defaultdict(lambda:defaultdict(list))
+with open('run.csv','w') as fh:
+ out=csv.writer(fh)
+ out.writerow(['case','compiler','variant','rep','wall_ms','cpu_ms','rss_kib','sha256'])
+ for rep in range(3):
+  for i,name in enumerate(cases):
+   if rep and name not in repeated: continue
+   infile=P('in')/(name+('.in' if name+'.in' in h else '.txt'))
+   for j,cxx in enumerate(['g++','clang++']):
+    for v in (['base','split'] if (i+j+rep)%2==0 else ['split','base']):
+     with infile.open('rb') as src, open('stdout','wb') as dst:
+      start=time.monotonic_ns()
+      ch=subprocess.Popen([v+'/'+cxx],stdin=src,stdout=dst)
+      _,status,ru=os.wait4(ch.pid,0)
+      wall=(time.monotonic_ns()-start)/1e6
+      ch.returncode=os.waitstatus_to_exitcode(status)
+      assert ch.returncode==0
+      cpu=(ru.ru_utime+ru.ru_stime)*1e3
+     digest=hashlib.sha256(P('stdout').read_bytes()).hexdigest()
+     assert h.setdefault(name+'.out',digest)==digest,(name,cxx,v,digest,h[name+'.out'])
+     vals[(name,cxx)][v].append((cpu,wall))
+     out.writerow([name,cxx,v,rep,round(wall,3),round(cpu,3),ru.ru_maxrss,digest]);fh.flush()
+   print(rep,name,flush=True)
+for (name,cxx),v in vals.items():
+ def med(k):return statistics.median(x[k] for x in v['base']),statistics.median(x[k] for x in v['split'])
+ print(name,cxx,len(v['base']),*(round(x,2) for x in med(0)+med(1)))

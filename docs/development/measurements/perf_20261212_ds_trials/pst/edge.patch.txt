@@ -1,0 +1,41 @@
+--- a/blueberry/data-structure/persistent-segment-tree.hpp
++++ b/blueberry/data-structure/persistent-segment-tree.hpp
+@@ -9 +8,0 @@
+-// Version 0 is the initial array. All updates append an independent version.
+@@ -45,0 +45 @@
++    if (l == r) return identity_;
+@@ -75,0 +76,18 @@
++  T prefix(int v, int l, int r, int b) const {
++    while (v && b < r) {
++      const int m = l + (r - l) / 2;
++      if (b > m) return op_(T(nodes_[nodes_[v].left].value), prefix(nodes_[v].right, m, r, b));
++      v = nodes_[v].left;
++      r = m;
++    }
++    return nodes_[v].value;
++  }
++  T suffix(int v, int l, int r, int a) const {
++    while (v && l < a) {
++      const int m = l + (r - l) / 2;
++      if (a < m) return op_(suffix(nodes_[v].left, l, m, a), T(nodes_[nodes_[v].right].value));
++      v = nodes_[v].right;
++      l = m;
++    }
++    return nodes_[v].value;
++  }
+@@ -77,4 +95,8 @@
+-    if (v == 0 || b <= l || r <= a) return identity_;
+-    if (a <= l && r <= b) return nodes_[v].value;
+-    int m = l + (r - l) / 2;
+-    return op_(query(nodes_[v].left, l, m, a, b), query(nodes_[v].right, m, r, a, b));
++    while (v) {
++      if (a <= l && r <= b) return nodes_[v].value;
++      const int m = l + (r - l) / 2;
++      if (b <= m) { v = nodes_[v].left; r = m; }
++      else if (m <= a) { v = nodes_[v].right; l = m; }
++      else return op_(suffix(nodes_[v].left, l, m, a), prefix(nodes_[v].right, m, r, b));
++    }
++    return identity_;
+@@ -89 +111 @@
+-}  // namespace blueberry
++}

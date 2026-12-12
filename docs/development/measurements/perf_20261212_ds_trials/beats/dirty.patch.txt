@@ -1,0 +1,23 @@
+--- a/blueberry/data-structure/segment-tree-beats.hpp
++++ b/blueberry/data-structure/segment-tree-beats.hpp
+@@ -17 +17 @@
+-    long long high = -infinity, second_high = -infinity, low = infinity, second_low = infinity, addition = 0;
++    long long high = -infinity, second_high = -infinity, low = infinity, second_low = infinity, addition = infinity;
+@@ -52 +52,2 @@
+-    if (p.low != p.high) { p.second_high += value; p.second_low += value; p.addition += value; }
++    if (p.low != p.high) { p.second_high += value; p.second_low += value; p.addition = p.addition == infinity ? value : p.addition + value; }
++    else p.addition = 0;
+@@ -56,0 +58 @@
++    if (p.addition == infinity) p.addition = 0;
+@@ -64,0 +67 @@
++    if (p.addition == infinity) p.addition = 0;
+@@ -70,0 +74,3 @@
++    if (nodes_[v].addition == infinity) return;
++    const auto addition = nodes_[v].addition;
++    nodes_[v].addition = infinity;
+@@ -76,3 +82,2 @@
+-    if (nodes_[v].addition != 0) {
+-      add_node(v * 2, mid - l, nodes_[v].addition); add_node(v * 2 + 1, r - mid, nodes_[v].addition);
+-      nodes_[v].addition = 0;
++    if (addition != 0) {
++      add_node(v * 2, mid - l, addition); add_node(v * 2 + 1, r - mid, addition);

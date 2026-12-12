@@ -1,0 +1,58 @@
+#include "blueberry/data-structure/persistent-segment-tree.hpp"
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <ctime>
+#include <functional>
+#include <iostream>
+#include <random>
+#include <string>
+#include <vector>
+
+using namespace std;
+using U = uint64_t;
+using timer = chrono::steady_clock;
+struct Query { int v, l, r; };
+
+int main() {
+  mt19937 rng(20261212);
+  for (int n : {257, 65537}) for (int history = 0; history < 2; ++history) {
+    int u = n, q = 80000;
+    vector<U> a(n);
+    for (U& x : a) x = rng();
+    auto t0 = timer::now();
+    blueberry::PersistentSegmentTree tree(a, plus<U>{}, U{});
+    for (int i = 0; i < u; ++i) {
+      int v = history ? rng() % (i + 1) : i;
+      tree.apply(v, rng() % n, a[i]);
+    }
+    auto t1 = timer::now();
+    for (string mode : {"random", "prefix", "point", "short", "empty", "whole"}) {
+      vector<Query> queries(q);
+      for (auto& [v, l, r] : queries) {
+        v = rng() % (u + 1);
+        l = rng() % n;
+        r = rng() % (n + 1);
+        if (l > r) swap(l, r);
+        if (mode == "prefix") l = 0;
+        if (mode == "point") r = l + 1;
+        if (mode == "short") r = min(n, l + 1 + int(rng() % 8));
+        if (mode == "empty") r = l;
+        if (mode == "whole") l = 0, r = n;
+      }
+      U digest = 0;
+      auto start = timer::now();
+      auto cpu = clock();
+      if (mode == "point") {
+        for (auto [v, l, r] : queries) digest = digest * 31 + tree.get(v, l);
+      } else {
+        for (auto [v, l, r] : queries) digest = digest * 31 + tree.prod(v, l, r);
+      }
+      cpu = clock() - cpu;
+      auto end = timer::now();
+      cout << n << ' ' << history << ' ' << mode << ' ' << digest << ' '
+           << chrono::duration<double, milli>(t1 - t0).count() << ' '
+           << chrono::duration<double, milli>(end - start).count() << ' ' << 1000.0 * cpu / CLOCKS_PER_SEC << '\n';
+    }
+  }
+}

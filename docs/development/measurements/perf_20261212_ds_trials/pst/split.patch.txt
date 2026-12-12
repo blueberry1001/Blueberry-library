@@ -1,0 +1,22 @@
+--- a/blueberry/data-structure/persistent-segment-tree.hpp
++++ b/blueberry/data-structure/persistent-segment-tree.hpp
+@@ -9 +8,0 @@
+-// Version 0 is the initial array. All updates append an independent version.
+@@ -45,0 +45 @@
++    if (l == r) return identity_;
+@@ -77,4 +77,8 @@
+-    if (v == 0 || b <= l || r <= a) return identity_;
+-    if (a <= l && r <= b) return nodes_[v].value;
+-    int m = l + (r - l) / 2;
+-    return op_(query(nodes_[v].left, l, m, a, b), query(nodes_[v].right, m, r, a, b));
++    while (v) {
++      if (a <= l && r <= b) return nodes_[v].value;
++      const int m = l + (r - l) / 2;
++      if (b <= m) { v = nodes_[v].left; r = m; }
++      else if (m <= a) { v = nodes_[v].right; l = m; }
++      else return op_(query(nodes_[v].left, l, m, a, b), query(nodes_[v].right, m, r, a, b));
++    }
++    return identity_;
+@@ -89 +93 @@
+-}  // namespace blueberry
++}

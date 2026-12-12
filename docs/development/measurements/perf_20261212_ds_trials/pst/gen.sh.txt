@@ -1,0 +1,20 @@
+set -e
+lc="$LC"
+rect=$lc/data_structure/rectangle_sum
+mkdir -p rectangle_sum/in
+cp "$rect"/hash.json rectangle_sum/
+cp "$rect"/gen/example_00.in rectangle_sum/in/
+for name in max_random xy_concentrate small random n_131072; do
+  g++ -std=gnu++20 -O2 -I"$lc/common" "$rect/gen/$name.cpp" -o gen-$name
+  for seed in 0 1 2; do
+    if [[ $name == n_131072 && $seed -gt 0 ]]; then break; fi
+    ./gen-$name $seed >rectangle_sum/in/${name}_0${seed}.in
+  done
+done
+python3 - <<'PY'
+from pathlib import Path
+import json,hashlib
+h=json.load(open('rectangle_sum/hash.json'))
+for p in sorted(Path('rectangle_sum/in').glob('*.in')):
+ print(p.name,open(p).readline().strip(),hashlib.sha256(p.read_bytes()).hexdigest()==h[p.name])
+PY
