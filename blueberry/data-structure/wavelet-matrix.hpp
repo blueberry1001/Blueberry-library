@@ -167,16 +167,33 @@ class WaveletMatrix {
       const int blocks = n_ / 64 + 1;
       level.bits.assign(blocks, 0);
       level.prefix.assign(blocks, 0);
-      for (int i = 0; i < n_; ++i) {
-        if ((current[i] >> shift) & 1) level.bits[i / 64] |= std::uint64_t{1} << (i % 64);
+      int ones = 0;
+      for (int b = 0; b < blocks; ++b) {
+        const int start = b * 64, length = std::min(64, n_ - start);
+        std::uint64_t bits = 0;
+        for (int j = length; j-- > 0;) bits = (bits << 1) | ((current[start + j] >> shift) & 1);
+        level.bits[b] = bits;
+        level.prefix[b] = ones;
+        ones += std::popcount(bits);
       }
-      for (int b = 1; b < blocks; ++b) {
-        level.prefix[b] = level.prefix[b - 1] + std::popcount(level.bits[b - 1]);
-      }
-      level.zeros = n_ - level.rank(n_);
+      level.zeros = n_ - ones;
+      if (!shift) break;
       int zero = 0, one = level.zeros;
-      for (int code : current) {
-        next[((code >> shift) & 1) ? one++ : zero++] = code;
+      for (int b = 0; b < blocks; ++b) {
+        const int start = b * 64, length = std::min(64, n_ - start);
+        const auto bits = level.bits[b];
+        if (bits == 0 || ~bits == 0) {
+          int& pos = bits ? one : zero;
+          std::copy_n(current.begin() + start, length, next.begin() + pos);
+          pos += length;
+          continue;
+        }
+        for (int j = 0; j < length; ++j) {
+          const int bit = (bits >> j) & 1;
+          next[bit ? one : zero] = current[start + j];
+          zero += 1 - bit;
+          one += bit;
+        }
       }
       current.swap(next);
     }

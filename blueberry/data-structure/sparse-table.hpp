@@ -2,47 +2,38 @@
 
 #include <algorithm>
 #include <bit>
-#include <cassert>
 #include <cstddef>
 #include <utility>
 #include <vector>
 
 namespace blueberry {
 
-/**
- * @brief Sparse Table
- */
 template <class T, class Op>
 class SparseTable {
  public:
   SparseTable(const std::vector<T>& values, Op op)
       : n_(static_cast<int>(values.size())), op_(std::move(op)) {
-    assert(!values.empty());
     const int levels = std::bit_width(static_cast<unsigned>(n_));
     offsets_.resize(levels + 1);
     for (int level = 0; level < levels; ++level) {
-      offsets_[level + 1] = offsets_[level] + n_ - (1 << level) + 1;
+      const int length = 1 << level;
+      offsets_[level].second = offsets_[level].first + 1 - length;
+      offsets_[level + 1].first = offsets_[level].second + n_;
     }
-    table_.resize(offsets_.back());
+    table_.resize(offsets_.back().first);
     std::copy(values.begin(), values.end(), table_.begin());
     for (int level = 1; level < levels; ++level) {
       const int length = 1 << level;
-      for (int left = 0; left + length <= n_; ++left) {
-        table_[offsets_[level] + left] =
-            op_(table_[offsets_[level - 1] + left],
-                table_[offsets_[level - 1] + left + length / 2]);
-      }
+      const auto prev = offsets_[level - 1].first, row = offsets_[level].first;
+      for (int left = 0; left <= n_ - length; ++left)
+        table_[row + left] = op_(table_[prev + left], table_[prev + left + length / 2]);
     }
   }
 
-  // Query a non-empty half-open interval [left, right).
-  // `prod` is the short spelling used in new code.  Keep `product` below as
-  // a source-compatible spelling for existing submissions.
   T prod(int left, int right) const {
-    assert(0 <= left && left < right && right <= n_);
     const int level = std::bit_width(static_cast<unsigned>(right - left)) - 1;
-    return op_(table_[offsets_[level] + left],
-               table_[offsets_[level] + right - (1 << level)]);
+    const auto [begin, end] = offsets_[level];
+    return op_(table_[begin + left], table_[end + right - 1]);
   }
 
   T product(int left, int right) const { return prod(left, right); }
@@ -52,8 +43,8 @@ class SparseTable {
  private:
   int n_;
   Op op_;
-  std::vector<std::size_t> offsets_;
+  std::vector<std::pair<std::size_t, std::size_t>> offsets_;
   std::vector<T> table_;
 };
 
-}  // namespace blueberry
+}
