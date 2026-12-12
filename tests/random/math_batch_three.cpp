@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <bit>
 #include <cassert>
 #include <cstdint>
 #include <cstdlib>
@@ -25,6 +26,55 @@ void check(const Poly& actual, const Poly& expected, std::uint64_t seed, int tri
   for(auto x:expected)std::cerr<<' '<<x.val();
   std::cerr<<" actual:";for(auto x:actual)std::cerr<<' '<<x.val();std::cerr<<'\n'; std::abort();
 }
+template<class M>
+void check_boundaries(std::uint64_t seed) {
+  using P = std::vector<M>;
+  std::mt19937_64 rng(seed);
+  for (int n : {0, 1, 2, 3, 7, 8, 9, 15, 16, 17, 31, 32, 33, 58, 59, 60, 61, 62, 63, 64, 65,
+                127, 128, 129, 255, 256, 257, 511, 512, 513}) {
+    if (n && (M::mod() - 1) % std::bit_ceil(2u * n - 1)) break;
+    auto verify = [&](const char* name, M c, const P& expected, const P& actual) {
+      if (expected == actual) return;
+      std::cerr << "seed=" << seed << " mod=" << M::mod() << " n=" << n
+                << " c=" << c.val() << " operation=" << name << " expected=";
+      for (M x : expected) std::cerr << x.val() << ',';
+      std::cerr << " actual=";
+      for (M x : actual) std::cerr << x.val() << ',';
+      std::cerr << '\n';
+      std::abort();
+    };
+    if ((M::mod() - 1) % std::bit_ceil(2u * n + 1) == 0) {
+      P dp(n + 1);
+      dp[0] = 1;
+      for (int i = 1; i <= n; ++i) {
+        for (int j = i; j; --j) dp[j] = dp[j - 1] + M(j) * dp[j];
+        dp[0] = 0;
+      }
+      verify("stirling", 0, dp, blueberry::stirling_second<M>(n));
+    }
+    P f(n);
+    for (auto& x : f) x = rng();
+    if (n) f.back() = -1;
+    for (int mode = 0; mode < 2; ++mode) {
+      if (mode) std::fill(f.begin() + n / 2, f.end(), M(0));
+      const auto original = f;
+      auto shifted = [&](M c) {
+        P g(n);
+        for (int i = n - 1; i >= 0; --i) {
+          for (int j = n - i - 1; j > 0; --j) g[j] = g[j - 1] + c * g[j];
+          g[0] = original[i] + c * g[0];
+        }
+        return g;
+      };
+      for (M c : {M(0), M(1), M(-1), M(rng())}) {
+        const auto g = blueberry::taylor_shift(f, c);
+        verify("shift", c, shifted(c), g);
+        verify("input", c, original, f);
+        verify("compose", c, shifted(c + 1), blueberry::taylor_shift(g, M(1)));
+      }
+    }
+  }
+}
 int main(int argc,char** argv) {
   const std::uint64_t seed=argc>1?std::strtoull(argv[1],nullptr,10):1;
   std::mt19937_64 rng(seed);
@@ -48,11 +98,13 @@ int main(int argc,char** argv) {
     if(d!=brute){std::cerr<<"seed="<<seed<<" trial="<<trial<<" n="<<n<<" mod="<<mod<<'\n';std::abort();}
   }
   for(int n=0;n<=9;++n){std::vector<int> p(n);std::iota(p.begin(),p.end(),0);unsigned count=0;do{bool ok=true;for(int i=0;i<n;++i)ok&=p[i]!=i;count+=ok;}while(std::next_permutation(p.begin(),p.end()));assert(blueberry::montmort(n,UINT32_MAX)[n]==count);}
-  // Explicit zero/trailing-zero and NTT-sized skewed products.
   assert(blueberry::polynomial_product<Mint>({}).front()==1);
   assert((blueberry::polynomial_product<Mint>({{0},{1,2}})==Poly{0,0}));
   std::vector<Poly> skew(100,Poly{1});skew[0]=Poly(256,1);skew.back()={1,1};
   check(blueberry::polynomial_product(skew),multiply(skew[0],skew.back()),seed,150,"skew");
   check(blueberry::taylor_shift(Poly(256,1),Mint(0)),Poly(256,1),seed,151,"zero shift");
   assert((blueberry::stirling_second<atcoder::static_modint<17>>(0)==std::vector<atcoder::static_modint<17>>{1}));
+  check_boundaries<Mint>(seed);
+  check_boundaries<atcoder::static_modint<257>>(seed);
+  check_boundaries<atcoder::static_modint<17>>(seed);
 }
