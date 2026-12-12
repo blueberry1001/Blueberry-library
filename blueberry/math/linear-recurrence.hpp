@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -39,8 +40,6 @@ std::vector<Mint> berlekamp_massey(const std::vector<Mint>& sequence) {
   return coefficients;
 }
 
-// Bostan--Mori using ACL convolution. Mint is an ACL static prime modint;
-// the power of two covering 2*d+1 must divide Mint::mod()-1.
 template <class Mint>
 Mint linear_recurrence_kth(const std::vector<Mint>& initial,
                            const std::vector<Mint>& coefficients, std::uint64_t k) {
@@ -50,7 +49,7 @@ Mint linear_recurrence_kth(const std::vector<Mint>& initial,
   if (d == 0) return Mint(0);
   if (k < d) return initial[static_cast<std::size_t>(k)];
   assert(d < static_cast<std::size_t>(std::numeric_limits<int>::max()) / 2);
-  [[maybe_unused]] std::size_t length = 1;
+  std::size_t length = 1;
   while (length < 2 * d + 1) length *= 2;
   assert((Mint::mod() - 1) % length == 0);
   std::vector<Mint> q(d + 1);
@@ -59,15 +58,42 @@ Mint linear_recurrence_kth(const std::vector<Mint>& initial,
   auto p = atcoder::convolution(initial, q);
   p.resize(d);
   while (k) {
-    auto negative = q;
-    for (std::size_t j = 1; j <= d; j += 2) negative[j] = -negative[j];
-    auto numerator = atcoder::convolution(p, negative);
-    auto denominator = atcoder::convolution(q, negative);
-    for (std::size_t j = 0; j < d; ++j) p[j] = numerator[2 * j + (k & 1)];
-    for (std::size_t j = 0; j <= d; ++j) q[j] = denominator[2 * j];
+    const std::size_t n = std::min<std::uint64_t>(d + 1, (k >> 1) + 1);
+    if (q.size() <= 60) {
+      std::vector<Mint> a(n), b(n);
+      for (std::size_t i = 0; i < q.size(); ++i) {
+        const Mint x = i & 1 ? -q[i] : q[i];
+        for (std::size_t j = (i ^ k) & 1; j < p.size() && i + j < 2 * n; j += 2)
+          a[(i + j) / 2] += p[j] * x;
+        for (std::size_t j = i & 1; j < q.size() && i + j < 2 * n; j += 2)
+          b[(i + j) / 2] += q[j] * x;
+      }
+      p.swap(a);
+      q.swap(b);
+    } else {
+      while (length / 4 >= q.size()) length /= 2;
+      p.resize(length);
+      q.resize(length);
+      atcoder::internal::butterfly(p);
+      atcoder::internal::butterfly(q);
+      for (std::size_t j = 0; j < length; j += 2) {
+        p[j] *= q[j + 1];
+        p[j + 1] *= q[j];
+        q[j / 2] = q[j] * q[j + 1];
+      }
+      q.resize(length / 2);
+      atcoder::internal::butterfly_inv(p);
+      atcoder::internal::butterfly_inv(q);
+      for (std::size_t j = 0; j < n; ++j) {
+        p[j] = p[2 * j + (k & 1)];
+        q[j] += q[j];
+      }
+      p.resize(n);
+      q.resize(n);
+    }
     k >>= 1;
   }
   return p[0] / q[0];
 }
 
-}  // namespace blueberry
+}
