@@ -6,7 +6,6 @@
 
 namespace blueberry {
 
-// Version 0 is the initial array. All updates append an independent version.
 template <class T, class Op>
 class PersistentSegmentTree {
  public:
@@ -43,6 +42,7 @@ class PersistentSegmentTree {
   T prod(int version, int l, int r) const {
     check_version(version);
     assert(0 <= l && l <= r && r <= n_);
+    if (l == r) return identity_;
     return query(roots_[version], 0, n_, l, r);
   }
   T all_prod(int version) const {
@@ -73,11 +73,33 @@ class PersistentSegmentTree {
     else right = update(right, m, r, p, value, combine);
     return append({op_(nodes_[left].value, nodes_[right].value), left, right});
   }
+  T prefix(int v, int l, int r, int b) const {
+    while (v && b < r) {
+      const int m = l + (r - l) / 2;
+      if (b > m) return op_(T(nodes_[nodes_[v].left].value), prefix(nodes_[v].right, m, r, b));
+      v = nodes_[v].left;
+      r = m;
+    }
+    return nodes_[v].value;
+  }
+  T suffix(int v, int l, int r, int a) const {
+    while (v && l < a) {
+      const int m = l + (r - l) / 2;
+      if (a < m) return op_(suffix(nodes_[v].left, l, m, a), T(nodes_[nodes_[v].right].value));
+      v = nodes_[v].right;
+      l = m;
+    }
+    return nodes_[v].value;
+  }
   T query(int v, int l, int r, int a, int b) const {
-    if (v == 0 || b <= l || r <= a) return identity_;
-    if (a <= l && r <= b) return nodes_[v].value;
-    int m = l + (r - l) / 2;
-    return op_(query(nodes_[v].left, l, m, a, b), query(nodes_[v].right, m, r, a, b));
+    while (v) {
+      if (a <= l && r <= b) return nodes_[v].value;
+      const int m = l + (r - l) / 2;
+      if (b <= m) { v = nodes_[v].left; r = m; }
+      else if (m <= a) { v = nodes_[v].right; l = m; }
+      else return op_(suffix(nodes_[v].left, l, m, a), prefix(nodes_[v].right, m, r, b));
+    }
+    return identity_;
   }
   int n_;
   Op op_;
@@ -86,4 +108,4 @@ class PersistentSegmentTree {
   std::vector<int> roots_;
 };
 
-}  // namespace blueberry
+}
