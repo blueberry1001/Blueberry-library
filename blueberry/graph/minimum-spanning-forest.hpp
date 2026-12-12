@@ -40,14 +40,22 @@ std::pair<T, std::vector<int>> minimum_spanning_forest(int n, const std::vector<
         int sum = 0;
         for (int& x : cnt) { const int c = x; x = sum; sum += c; }
       };
+      auto binary = [&] {
+        for (int i = 0; i < m; ++i) if (key(i) != low && key(i) != high) return false;
+        return true;
+      };
       if (fits && high == low) {
         std::iota(order.begin(), order.end(), 0);
         sorted = true;
-      } else if (fits && high - low <= 4095) {
-        std::vector<int> count(high - low + 1);
-        for (int i = 0; i < m; ++i) ++count[key(i) - low];
-        prefix(count);
-        for (int i = 0; i < m; ++i) order[count[key(i) - low]++] = i;
+      } else if (fits && (high - low <= 4095 || binary())) {
+        auto counting = [&](int size, auto index) {
+          std::vector<int> count(size);
+          for (int i = 0; i < m; ++i) ++count[index(i)];
+          prefix(count);
+          for (int i = 0; i < m; ++i) order[count[index(i)]++] = i;
+        };
+        if (high - low <= 4095) counting(high - low + 1, [&](int i) { return key(i) - low; });
+        else counting(2, [&](int i) { return key(i) == high; });
         sorted = true;
       } else if (fits) {
         const int shift = std::bit_width(high - low) - 8;
