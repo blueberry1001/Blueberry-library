@@ -89,7 +89,7 @@ class PersistentArray {
     assert(values.size() <= static_cast<std::size_t>(std::numeric_limits<int>::max() / 2));
     n_ = static_cast<int>(values.size());
     height_ = height(n_);
-    values_.reserve(values.size());
+    values_.reserve(2 * values.size());
     for (const T& value : values) values_.emplace_back(value);
     if (n_) roots_[0] = build();
   }
