@@ -110,12 +110,10 @@ std::vector<Mint> multipoint_evaluation(const std::vector<Mint>& f,
   while (n && f[n - 1] == Mint(0)) --n;
   if (n <= 1) return std::vector<Mint>(x.size(), f[0]);
   if (n <= 128 || x.size() <= 32) {
-    std::vector<Mint> result(x.size());
-    for (std::size_t i = 0; i < x.size(); ++i) {
-      Mint value = 0;
-      for (auto j = n; j > 0; --j) value = value * x[i] + f[j - 1];
-      result[i] = value;
-    }
+    std::vector<Mint> result(x.size(), f[n - 1]);
+    for (auto j = n - 1; j > 0; --j)
+      for (std::size_t i = 0; i < x.size(); ++i)
+        result[i] = result[i] * x[i] + f[j - 1];
     return result;
   }
   polynomial_detail::ProductTree<Mint> tree(x);
