@@ -133,8 +133,8 @@ class HeavyLightDecomposition {
   int lca(int u, int v) const {
     check_vertex(u);
     check_vertex(v);
-    if (nodes_[u].head_in == nodes_[v].head_in) return nodes_[u].in < nodes_[v].in ? u : v;
-    if (nodes_[u].head_parent == nodes_[v].head_parent) return nodes_[u].head_parent;
+    if (nodes_[u].head_parent == nodes_[v].head_parent && nodes_[u].head_in != nodes_[v].head_in)
+      return nodes_[u].head_parent;
     while (nodes_[u].head_in != nodes_[v].head_in) {
       if (nodes_[u].head_in > nodes_[v].head_in) u = nodes_[u].head_parent;
       else v = nodes_[v].head_parent;
@@ -162,11 +162,6 @@ class HeavyLightDecomposition {
   int jump(int u, int v, int distance) const {
     check_vertex(u);
     check_vertex(v);
-    if (nodes_[u].head_in == nodes_[v].head_in) {
-      const int x = nodes_[u].in, y = nodes_[v].in;
-      assert(0 <= distance && distance <= std::max(x, y) - std::min(x, y));
-      return vertex_at_[x < y ? x + distance : x - distance];
-    }
     const int ancestor = lca(u, v);
     const int up = nodes_[u].depth - nodes_[ancestor].depth;
     const int length = up + (nodes_[v].depth - nodes_[ancestor].depth);
