@@ -62,7 +62,12 @@ int main() {
 <details class="api-operation" id="construct" markdown="1">
 <summary><code>Combinations&lt;Mint&gt; comb(int limit)</code> — O(N + I)</summary>
 
-0～limit の階乗・逆階乗を前計算します。全体に inverse は 1 回です。
+0～limit の階乗・逆階乗を前計算します。逆元を求めるのは全体で 1 回です。
+
+- ACL modint などでは、偶数 $i$ に対して $p_i=(i+1)(i+2)$ を係数型で計算します。$i!$ から $(i+1)!$ と $(i+2)! = i! \cdot p_i$ を独立に求めます。
+- $p_i$ は逆階乗表の未使用の位置 $i+1$ に保存します。降順の計算では $1/(i+2)!$ に $p_i$ を掛けて $1/i!$ を求めた後、この位置を $1/(i+1)!$ で上書きします。上限が奇数なら末尾の1項だけを個別に処理します。
+- 乗算の総数は $2N$ から $2N+\lfloor N/2\rfloor$ に増えます。順方向・逆方向とも直前の結果を待つ乗算の列はほぼ半分になるため、命令を並行実行できる環境で有効です。乗算の重い係数型で速度向上を保証するものではありません。
+- 構築時に一時オブジェクトと整数の乗算や係数同士の乗算などが使えない型では、従来の1項ずつの計算を使います。
 
 {% raw %}
 ```cpp
@@ -237,6 +242,7 @@ target = std::move(copy);
 
 ## 出典・検証 {#出典検証}
 
-- [Library Checker Binomial Coefficient (Prime Mod)](https://judge.yosupo.jp/problem/binomial_coefficient_prime_mod) の verify driver と、Pascal 三角形による小さい素数の全数比較を用意しています。前計算アルゴリズムは元ユーザーテンプレートの用途を維持し、ACL の modint と 1 回の inverse に変更しました。性能比較・Fastest 調査の範囲は [移行記録]({{ '/docs/development/contest-template-import.html' | relative_url }}) を参照してください。
+- [Library Checker Binomial Coefficient (Prime Mod)](https://judge.yosupo.jp/problem/binomial_coefficient_prime_mod) の verify driver と、Pascal 三角形による小さい素数の全数比較を用意しています。前計算アルゴリズムは元ユーザーテンプレートの用途を維持し、ACL の modint と 1 回の inverse に変更しました。初版の性能比較・Fastest 調査の範囲は [移行記録]({{ '/docs/development/contest-template-import.html' | relative_url }}) を参照してください。
+- 2項ずつの構築と初版との比較は、リポジトリの `benchmark/results/perf_20261212_combinations/` にあります。
 
 </details>
