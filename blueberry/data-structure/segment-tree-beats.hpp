@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <bit>
 #include <cassert>
 #include <limits>
 #include <optional>
@@ -7,21 +8,18 @@
 #include <vector>
 
 namespace blueberry {
-// Segment Tree Beats: range clamps, addition and sums. Half-open intervals.
-// Wide internal arithmetic also covers delayed additions followed by clamps.
 class SegmentTreeBeats {
   using Wide = __int128_t;
-  static constexpr Wide infinity = Wide{1} << 120;
+  static constexpr long long infinity = 1LL << 62;
   static constexpr long long bound = 1LL << 60;
   struct Node {
-    Wide sum = 0, high = -infinity, second_high = -infinity;
-    Wide low = infinity, second_low = infinity, addition = 0;
+    Wide sum = 0;
+    long long high = -infinity, second_high = -infinity, low = infinity, second_low = infinity, addition = 0;
     int high_count = 0, low_count = 0;
   };
   int n_ = 0;
   std::vector<Node> nodes_;
   static void check_value([[maybe_unused]] long long value) { assert(-bound < value && value < bound); }
-  void check_range([[maybe_unused]] int l, [[maybe_unused]] int r) const { assert(0 <= l && l <= r && r <= n_); }
   static long long narrow(Wide value) {
     assert(std::numeric_limits<long long>::min() <= value && value <= std::numeric_limits<long long>::max());
     return static_cast<long long>(value);
@@ -43,30 +41,38 @@ class SegmentTreeBeats {
     int mid = l + (r - l) / 2;
     build(v * 2, l, mid, values); build(v * 2 + 1, mid, r, values); pull(v);
   }
-  void add_node(int v, int length, Wide value) {
-    Node& p = nodes_[v]; p.sum += value * length; p.high += value; p.low += value;
-    if (p.second_high != -infinity) p.second_high += value;
-    if (p.second_low != infinity) p.second_low += value;
-    p.addition += value;
+  void assign_node(int v, int length, long long value) {
+    Node& p = nodes_[v];
+    p.sum = Wide(value) * length; p.high = p.low = value;
+    p.second_high = -infinity; p.second_low = infinity;
+    p.high_count = p.low_count = length; p.addition = 0;
   }
-  void cap_node(int v, Wide value) {
+  void add_node(int v, int length, long long value) {
+    Node& p = nodes_[v]; p.sum += Wide(value) * length; p.high += value; p.low += value;
+    if (p.low != p.high) { p.second_high += value; p.second_low += value; p.addition += value; }
+  }
+  void cap_node(int v, long long value) {
     Node& p = nodes_[v];
     if (p.high <= value) return;
-    p.sum += (value - p.high) * p.high_count;
+    p.sum += Wide(value - p.high) * p.high_count;
     if (p.low == p.high) p.low = value;
     else if (p.second_low == p.high) p.second_low = value;
     p.high = value;
   }
-  void floor_node(int v, Wide value) {
+  void floor_node(int v, long long value) {
     Node& p = nodes_[v];
     if (value <= p.low) return;
-    p.sum += (value - p.low) * p.low_count;
+    p.sum += Wide(value - p.low) * p.low_count;
     if (p.high == p.low) p.high = value;
     else if (p.second_high == p.low) p.second_high = value;
     p.low = value;
   }
   void push(int v, int l, int r) {
     int mid = l + (r - l) / 2;
+    if (nodes_[v].high == nodes_[v].low) {
+      assign_node(v * 2, mid - l, nodes_[v].low); assign_node(v * 2 + 1, r - mid, nodes_[v].low);
+      return;
+    }
     if (nodes_[v].addition != 0) {
       add_node(v * 2, mid - l, nodes_[v].addition); add_node(v * 2 + 1, r - mid, nodes_[v].addition);
       nodes_[v].addition = 0;
@@ -75,34 +81,43 @@ class SegmentTreeBeats {
     floor_node(v * 2, nodes_[v].low); floor_node(v * 2 + 1, nodes_[v].low);
   }
   template <int Kind>
-  void update(int v, int l, int r, int ql, int qr, Wide value) {
-    if (qr <= l || r <= ql) return;
+  void update(int v, int l, int r, int ql, int qr, long long value) {
     if constexpr (Kind == 0) { if (nodes_[v].high <= value) return; }
     if constexpr (Kind == 1) { if (nodes_[v].low >= value) return; }
     if (ql <= l && r <= qr) {
-      if constexpr (Kind == 0) { if (nodes_[v].second_high < value) { cap_node(v, value); return; } }
-      if constexpr (Kind == 1) { if (value < nodes_[v].second_low) { floor_node(v, value); return; } }
+      if constexpr (Kind == 0) {
+        if (value <= nodes_[v].low) { assign_node(v, r - l, value); return; }
+        if (nodes_[v].second_high < value) { cap_node(v, value); return; }
+      }
+      if constexpr (Kind == 1) {
+        if (nodes_[v].high <= value) { assign_node(v, r - l, value); return; }
+        if (value < nodes_[v].second_low) { floor_node(v, value); return; }
+      }
+      if constexpr (Kind == 3) { assign_node(v, 1, value); return; }
       if constexpr (Kind == 2) {
-        assert(-bound < nodes_[v].low + value && nodes_[v].high + value < bound);
+        assert(-bound < Wide(nodes_[v].low) + value && Wide(nodes_[v].high) + value < bound);
         add_node(v, r - l, value); return;
       }
     }
     push(v, l, r); int mid = l + (r - l) / 2;
-    update<Kind>(v * 2, l, mid, ql, qr, value); update<Kind>(v * 2 + 1, mid, r, ql, qr, value); pull(v);
+    if (ql < mid) update<Kind>(v * 2, l, mid, ql, qr, value);
+    if (mid < qr) update<Kind>(v * 2 + 1, mid, r, ql, qr, value);
+    pull(v);
   }
   template <int Kind>
   Wide query(int v, int l, int r, int ql, int qr) {
-    if (qr <= l || r <= ql) {
-      if constexpr (Kind == 0) return 0;
-      else if constexpr (Kind == 1) return infinity;
-      else return -infinity;
-    }
     if (ql <= l && r <= qr) {
       if constexpr (Kind == 0) return nodes_[v].sum;
       else if constexpr (Kind == 1) return nodes_[v].low;
       else return nodes_[v].high;
     }
+    if (nodes_[v].high == nodes_[v].low) {
+      if constexpr (Kind == 0) return Wide(nodes_[v].low) * (std::min(qr, r) - std::max(ql, l));
+      else return nodes_[v].low;
+    }
     push(v, l, r); int mid = l + (r - l) / 2;
+    if (qr <= mid) return query<Kind>(v * 2, l, mid, ql, qr);
+    if (mid <= ql) return query<Kind>(v * 2 + 1, mid, r, ql, qr);
     Wide a = query<Kind>(v * 2, l, mid, ql, qr), b = query<Kind>(v * 2 + 1, mid, r, ql, qr);
     if constexpr (Kind == 0) return a + b;
     else if constexpr (Kind == 1) return std::min(a, b);
@@ -111,8 +126,8 @@ class SegmentTreeBeats {
  public:
   explicit SegmentTreeBeats(const std::vector<long long>& values = {}) {
     assert(values.size() <= static_cast<std::size_t>(std::numeric_limits<int>::max() / 4));
-    n_ = static_cast<int>(values.size()); nodes_.resize(4 * values.size());
-    if (n_) build(1, 0, n_, values);
+    n_ = static_cast<int>(values.size());
+    if (n_) { nodes_.resize(2 * std::bit_ceil(values.size())); build(1, 0, n_, values); }
   }
   SegmentTreeBeats(const SegmentTreeBeats&) = default;
   SegmentTreeBeats& operator=(const SegmentTreeBeats&) = default;
@@ -123,14 +138,14 @@ class SegmentTreeBeats {
     return *this;
   }
   int size() const { return n_; }
-  void chmin(int l, int r, long long value) { check_range(l, r); check_value(value); if (l < r) update<0>(1, 0, n_, l, r, value); }
-  void chmax(int l, int r, long long value) { check_range(l, r); check_value(value); if (l < r) update<1>(1, 0, n_, l, r, value); }
-  void add(int l, int r, long long value) { check_range(l, r); if (l < r) update<2>(1, 0, n_, l, r, value); }
-  long long prod(int l, int r) { check_range(l, r); return l == r ? 0 : narrow(query<0>(1, 0, n_, l, r)); }
-  std::optional<long long> min(int l, int r) { check_range(l, r); if (l == r) return std::nullopt; return narrow(query<1>(1, 0, n_, l, r)); }
-  std::optional<long long> max(int l, int r) { check_range(l, r); if (l == r) return std::nullopt; return narrow(query<2>(1, 0, n_, l, r)); }
+  void chmin(int l, int r, long long value) { check_value(value); if (l < r) update<0>(1, 0, n_, l, r, value); }
+  void chmax(int l, int r, long long value) { check_value(value); if (l < r) update<1>(1, 0, n_, l, r, value); }
+  void add(int l, int r, long long value) { if (l < r) update<2>(1, 0, n_, l, r, value); }
+  long long prod(int l, int r) { return l == r ? 0 : narrow(query<0>(1, 0, n_, l, r)); }
+  std::optional<long long> min(int l, int r) { if (l == r) return std::nullopt; return narrow(query<1>(1, 0, n_, l, r)); }
+  std::optional<long long> max(int l, int r) { if (l == r) return std::nullopt; return narrow(query<2>(1, 0, n_, l, r)); }
   long long all_prod() const { return n_ ? narrow(nodes_[1].sum) : 0; }
-  long long get(int p) { assert(0 <= p && p < n_); return prod(p, p + 1); }
-  void set(int p, long long value) { assert(0 <= p && p < n_); chmin(p, p + 1, value); chmax(p, p + 1, value); }
+  long long get(int p) { return prod(p, p + 1); }
+  void set(int p, long long value) { check_value(value); update<3>(1, 0, n_, p, p + 1, value); }
 };
-}  // namespace blueberry
+}
