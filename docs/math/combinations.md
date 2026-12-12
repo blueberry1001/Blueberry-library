@@ -129,6 +129,19 @@ assert((comb.fact(3) * comb.inv_fact(3)).val() == 1);
 
 n 個から k 個を選ぶ組合せ数を返します。
 
+[ABC042 D](https://atcoder.jp/contests/abc042/tasks/arc058_b) では、縦 $H$、横 $W$ の盤面を右・下に進み、左下の $A$ 行 $B$ 列を避けます。経路は必ず1回だけ第 $B$ 列から第 $B+1$ 列に移ります。その行 $r$ を1始まりで固定すると、移動の前後は自由な格子経路です。$r=1,\ldots,H-A$ について次の積を足します。
+
+{% raw %}
+```cpp
+blueberry::Combinations<atcoder::modint1000000007> paths(H + W - 2);
+atcoder::modint1000000007 answer = 0;
+for (int r = 1; r <= H - A; ++r)
+  answer += paths.C(r + B - 2, r - 1) * paths.C(H - r + W - B - 1, H - r);
+```
+{% endraw %}
+
+問題の範囲では $H+W-2$ は法より小さく、前計算を含めて時間・空間ともに $O(H+W)$ です。
+
 {% raw %}
 ```cpp
 assert(comb.C(5, 2).val() == 10);
