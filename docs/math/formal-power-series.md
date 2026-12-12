@@ -56,7 +56,8 @@ Nは対象の項数（inv/expなどでは要求項数）、二項演算のMは�
 
 - 操作ごとの断片例は、必要なヘッダと有効な `f`・`g` が既にある前提です。
 - NTTを使う操作では、各内部畳み込みの出力長Lに対して `2^ceil(log2(L))` が `mod-1` の2進因子以下である必要があります。
-- `inv(n)` と `exp(n)` の変換長は `2^ceil(log2(n))` です。積・log・sqrt・多項式除算では中間の積の長さも考慮してください。
+- `inv(n)`、`log(n)`、`exp(n)`、`sqrt(n)`、`sqrt_with(root,n)` の変換長は、正の `n` で高々 `2^ceil(log2(n))` です。積・多項式除算では中間の積の長さも考慮してください。
+- 最初の64項までは係数を直接求めます。Newton反復ではACL内部の `butterfly` のビット反転順を使い、長さ `2m` の変換の先頭 `m` 個を長さ `m` の変換として再利用します。`butterfly_inv` は正規化しないため、変換長 `L` の逆数 `-(mod-1)/L` を必要な係数に掛けます。
 - 一般的な積はACLの `convolution` を利用し、FPS固有の逆元・log・expなどのNewton反復をこのヘッダで提供します。本体は `blueberry` 名前空間にあります。
 
 </details>
@@ -382,6 +383,7 @@ assert((f * reciprocal).pre(100)[0] == 1);
 <summary><code>fps f.log(n = f.size())</code> — O(M(N))</summary>
 
 定数項1の級数について `integral(f.diff() / f)` を `n` 項に切り詰めて返します。
+大きい場合は `f q = f′` を下位・上位の2回に分けて解きます。下位 `m` 項を求めた後、残差 `f′ - f q` の上位だけに同じ逆級数を掛けると、長さ `2m` の巡回積で折り返す下位項を無視できます。
 
 {% raw %}
 ```cpp
@@ -397,6 +399,8 @@ fps logarithm = f.log(100);  // f[0] == 1
 <summary><code>fps f.sqrt(n = f.size()) / f.sqrt_with(root, n)</code> — O(M(N) log N)</summary>
 
 平方根の定数項をTonelli--Shanks法で求め、Newton反復で `g^2 = f (mod x^n)` を解きます。
+非零の定数項について、法が4で割って1余る場合は冪乗の途中結果を平方剰余の判定と初期値の両方に使い、ACL内部の `primitive_root` を平方非剰余に使います。
+反復ごとに `g` の逆級数も伸ばし、`(f - g²)/(2g)` の上位だけを加えます。
 `x^n` 未満にある最初の非零項の次数が奇数、またはその係数に平方根がない場合は空級数を返します。
 `x^n` 以上の項は存在判定に影響しません。成功時はちょうど `n` 項を返します。
 `sqrt_with` は定数項の平方根を返す関数を利用する版です。
@@ -423,6 +427,8 @@ assert(((root_with_callback * root_with_callback).pre(3) == square));
 <summary><code>fps f.exp(n = f.size())</code> — O(M(N) log N)</summary>
 
 定数項0の級数について `g' = f' g`, `g[0]=1` を満たす指数級数を、Newton反復と変換再利用で求めます。
+`g` の下位 `m` 項が既知なら、`x f′` の下位 `m` 項と `g` の巡回積から `x g′` を引くと折り返した上位項が残ります。
+これに逆級数を掛けて積分し、入力の上位項を足した補正を `g` に掛けます。残りが `m/2` 項以下なら、既知の逆級数と長さ `m` の変換だけで足ります。
 
 {% raw %}
 ```cpp
