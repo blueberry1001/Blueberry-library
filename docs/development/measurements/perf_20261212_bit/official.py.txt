@@ -1,0 +1,58 @@
+import csv
+import runpy
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+execute = runpy.run_path(str(Path(__file__).resolve().parents[1] / "perf_20261212_ds/official.py.txt"))["execute"]
+
+
+def run(compiler, base, wwm, problems, repeats, tmp, combined_only=False):
+    out = csv.writer(sys.stdout, lineterminator="\n")
+    out.writerow(["driver", "case", "run", "version", "wall_ms", "cpu_ms", "rss_kib"])
+    cases = [
+        ("point-add-range-sum", "point_add_range_sum", ["max_random_00", "max_random_01"]),
+        ("weighted-wavelet-matrix", "point_add_rectangle_sum", ["max_random_00", "xy_concentrate_00"]),
+    ]
+    if combined_only:
+        cases = cases[1:]
+    for name, folder, inputs in cases:
+        source = Path("verify/data-structure") / (name + ".test.cpp")
+        variants = {"pr98": (base, source), "head": (Path("."), source)}
+        if name == "point-add-range-sum":
+            text = source.read_text().replace('"blueberry/data-structure/fenwick-tree.hpp"', '<atcoder/fenwicktree>')
+            text = text.replace("blueberry::FenwickTree<long long> fenwick(values);",
+                                "atcoder::fenwick_tree<long long> fenwick(n); for (int i=0;i<n;++i) fenwick.add(i, values[i]);")
+            (tmp / "acl.cpp").write_text(text)
+            variants["acl"] = (Path(".deps/ac-library"), tmp / "acl.cpp")
+        else:
+            hdr = Path("blueberry/data-structure")
+            dest = tmp / "combined-headers" / hdr
+            dest.mkdir(parents=True)
+            for root, leaf in [(wwm, "weighted-wavelet-matrix.hpp"), (Path("."), "fenwick-tree.hpp")]:
+                (dest / leaf).write_bytes((root / hdr / leaf).read_bytes())
+            if combined_only:
+                variants.clear()
+            variants["pr104"] = (wwm, source)
+            variants["combined"] = (tmp / "combined-headers", source)
+        for version, (root, src) in variants.items():
+            subprocess.run([compiler, "-std=gnu++20", "-O2", "-DNDEBUG", "-I", root, src,
+                            "-o", tmp / version], check=True)
+        for case in inputs:
+            p = problems / "data_structure" / folder
+            versions = list(variants)
+            for i in range(repeats + 1):
+                first = i % len(versions)
+                for version in versions[first:] + versions[:first]:
+                    times = execute(tmp / version, p / "in" / (case + ".in"),
+                                    tmp / "result", p / "out" / (case + ".out"))
+                    if i:
+                        out.writerow([name, case, i, version, *times])
+                        sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as work:
+        run(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]), int(sys.argv[5]), Path(work),
+            sys.argv[6:] == ["--combined-only"])
