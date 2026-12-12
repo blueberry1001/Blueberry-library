@@ -1,0 +1,22 @@
+import csv
+import statistics
+import sys
+from collections import defaultdict
+
+samples = defaultdict(list)
+checks = defaultdict(dict)
+for row in csv.DictReader(open(sys.argv[1])):
+    case = row["n"], row["bytes"], row["operation"]
+    samples[case, row["version"]].append(float(row["ms"]))
+    by_run = checks[case]
+    if by_run.setdefault(int(row["run"]), row["checksum"]) != row["checksum"]:
+        raise ValueError(f"output mismatch for {case}")
+out = csv.writer(sys.stdout, lineterminator="\n")
+out.writerow(["n", "bytes", "operation", "version", "median_ms", "min_ms", "max_ms", "samples_ms", "checksums"])
+for case, version in samples:
+    data = samples[case, version]
+    digests = checks[case]
+    if len(data) != len(digests):
+        raise ValueError(f"missing sample for {case}")
+    out.writerow([*case, version, round(statistics.median(data), 6), min(data), max(data),
+                  " ".join(map(str, data)), " ".join(digests.values()) if version == "head" else ""])

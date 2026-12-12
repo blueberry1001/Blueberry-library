@@ -1,0 +1,45 @@
+import csv
+import random
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+def run(compiler, flags, baseline, pr98, rounds, q, work):
+    hdr = Path("blueberry/data-structure/fenwick-tree.hpp")
+    text = (pr98 / hdr).read_text()
+    add = "for (int i = index; i < n_; i |= i + 1) data_[i] += value;"
+    old = "for (int i = index + 1; i <= n_; i += i & -i) data_[i - 1] += value;"
+    if old not in (baseline / hdr).read_text() or add not in text:
+        raise ValueError("unexpected Fenwick sources")
+    dst = work / "reverted" / hdr
+    dst.parent.mkdir(parents=True)
+    dst.write_text(text.replace(add, old))
+    roots = {"main": baseline, "pr98": pr98, "restore": work / "reverted", "head": Path(".")}
+    names = list(roots)
+    for name, root in roots.items():
+        subprocess.run([compiler, "-std=gnu++20", "-O2", "-DNDEBUG", *flags, "-I", root,
+                        Path(__file__).with_name("bench.cpp"), "-o", work / name], check=True)
+    out = csv.writer(sys.stdout, lineterminator="\n")
+    out.writerow(["run", "version", "n", "bytes", "operation", "ms", "checksum"])
+    rng = random.Random(98)
+    for i in range(rounds + 1):
+        expected = {}
+        if i % 4 == 1:
+            rng.shuffle(names)
+        order = names[i % 4:] + names[:i % 4]
+        for name in order:
+            data = subprocess.check_output([work / name, str(4512 + i), str(q)], text=True)
+            for row in data.splitlines():
+                n, width, op, time, checksum = row.split()
+                if expected.setdefault((n, width, op), checksum) != checksum:
+                    raise ValueError(f"mismatch {i} {name} {n} {width} {op}")
+                if i:
+                    out.writerow([i, name, n, width, op, time, checksum])
+            sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as root:
+        run(sys.argv[1], sys.argv[6:], Path(sys.argv[2]), Path(sys.argv[3]),
+            int(sys.argv[4]), int(sys.argv[5]), Path(root))
