@@ -11,6 +11,10 @@ def cases(name):
         for n, q, copies in [(65, 100, 500), (4096, 4000, 5), (200000, 20000, 1)]:
             for mode in "rand dense sorted skew equal two dup zigzag".split():
                 yield (n, q, copies, mode)
+    elif name == "weighted":
+        for n, q in [(65, 4096), (4096, 4096), (100000, 10000)]:
+            for mode in "random ascending extrema duplicate zero-biased equal string".split():
+                yield (n, q, mode, mode)
     elif name == "beats":
         for n, q in [(31, 30000), (4096, 30000), (100000, 50000)]:
             for mode in "mix edge ordered short point add read".split():
@@ -26,6 +30,10 @@ def run(path, name, args):
         if name == "wavelet":
             n, q, copies, mode = args
             for op, ms in zip(["build", "kth", "freq"], row[1:], strict=True):
+                yield (op, n, q, mode), row[0], float(ms)
+        elif name == "weighted":
+            n, q, mode, _ = args
+            for op, ms in zip(["build", "mixed", "add"], row[1:], strict=True):
                 yield (op, n, q, mode), row[0], float(ms)
         elif name == "beats":
             n, q, mode = args
