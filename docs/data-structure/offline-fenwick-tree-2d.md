@@ -9,13 +9,13 @@ documentation_of: //blueberry/data-structure/offline-fenwick-tree-2d.hpp
 
 更新座標を先に列挙できる疎な2次元点の、点加算と半開矩形の和を扱います。TはT{}を零とする加法可換群です。構築後は更新・問合せを任意順に行えますが、座標は追加できません。未知の更新座標には [Dynamic Fenwick Tree 2D]({{ '/blueberry/data-structure/dynamic-fenwick-tree-2d.hpp.html' | relative_url }}) を使います。
 
-Pは入力点数、Nは重複除去後の点数。構築はO(P log(P+1)+N log²(N+1))、更新・和は最悪O(log²(N+1))、保持メモリはO(N log(N+1))です。
+Pは入力点数、Nは重複除去後の点数。構築はO(P log(P+1)+N log(N+1))、更新・和は最悪O(log²(N+1))、保持メモリはO(N log(N+1))です。
 
 ## 操作一覧
 
 | 操作 | 計算量 |
 | --- | --- |
-| [`OfflineFenwickTree2D<T,`](#construct) | O(P log(P+1) + N log²(N+1)) |
+| [`OfflineFenwickTree2D<T,`](#construct) | O(P log(P+1) + N log(N+1)) |
 | [`bit.size`](#size) | O(1) |
 | [`bit.add`](#add) | O(log²(N+1)) |
 | [`bit.pref`](#pref) | O(log²(N+1)) |
@@ -31,6 +31,7 @@ Pは入力点数、Nは重複除去後の点数。構築はO(P log(P+1)+N log²(
 - ACLの1次元Fenwickをそのまま使えない疎な2次元座標向けです。座標が分かる場合はこの版を第一候補にしてください。
 - `OfflineFenwickTree2D<T, Coord = long long>` のTにはコピー・`+=`・`+`・`-`、Coordには一貫した大小・等値比較が必要です。整数座標を推奨し、浮動小数点のNaNは使えません。負座標・重複座標に対応し、座標への±1演算はしません。
 - `P,N < 2^30` を前提とします。比較・算術は定数時間とし、途中の和・差もTに収めてください。符号付き整数のオーバーフローは不可です。
+- 構築では点を (x, y) の辞書順に整列して重複を除き、x ごとの昇順の y 列を用意します。幅 1, 2, 4, … の隣接する同じ長さの区間を順にマージし、重複を除いた和集合を右端のノードに残します。各段で読む要素数は最大 N なので、最初のソートを除いた構築は O(N log(N+1)) です。
 - 構築中は入力バッファを含めO(P+N log(N+1))メモリを使います。重複除去後に入力の余剰容量を解放します。
 
 </details>
@@ -55,7 +56,7 @@ int main() {
 {% endraw %}
 
 <details class="api-operation" id="construct" markdown="1">
-<summary><code>OfflineFenwickTree2D&lt;T, Coord&gt; bit(vector&lt;pair&lt;Coord, Coord&gt;&gt; points)</code> — O(P log(P+1) + N log²(N+1))</summary>
+<summary><code>OfflineFenwickTree2D&lt;T, Coord&gt; bit(vector&lt;pair&lt;Coord, Coord&gt;&gt; points)</code> — O(P log(P+1) + N log(N+1))</summary>
 
 更新する全座標を渡します。順序は任意で、重複はまとめられます。重みはすべて零です。
 
