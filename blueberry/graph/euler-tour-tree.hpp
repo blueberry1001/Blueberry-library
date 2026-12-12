@@ -7,8 +7,6 @@
 #include <vector>
 
 namespace blueberry {
-// A cyclic Euler tour is stored in a splay sequence. Vertex entries carry values;
-// two directed entries per edge carry the identity and are recycled after cut.
 template<class S, auto op, auto e, class F, auto mapping, auto composition, auto id>
 class EulerTourTree {
   struct Node {
@@ -72,6 +70,16 @@ class EulerTourTree {
     if(a!=-1)nodes_[a].parent=-1;
     pull(v);return join(v,a);
   }
+  int subtree(int v,int parent) {
+    check(v);
+    if(parent==-1){splay(v);return v;}
+    auto it=edges_.find(std::minmax(v,parent));
+    assert(it!=edges_.end());
+    auto [a,b]=it->second;
+    if(v<parent)std::swap(a,b);
+    reroot(a);splay(b);
+    return nodes_[b].child[0];
+  }
   int edge_node() {
     if(free_.empty()){nodes_.emplace_back();return static_cast<int>(nodes_.size())-1;}
     int x=free_.back();free_.pop_back();nodes_[x]=Node{};return x;
@@ -88,7 +96,8 @@ class EulerTourTree {
   }
   bool link(int u,int v) {
     check(u);check(v);if(same(u,v))return false;
-    int a=edge_node(),b=edge_node();edges_[std::minmax(u,v)]={a,b};
+    int a=edge_node(),b=edge_node();
+    edges_[std::minmax(u,v)]=u<v?std::pair{a,b}:std::pair{b,a};
     int left=reroot(u),right=reroot(v);join(join(join(left,a),right),b);return true;
   }
   bool cut(int u,int v) {
@@ -101,15 +110,10 @@ class EulerTourTree {
   }
   S get(int v) { check(v);splay(v);return nodes_[v].value; }
   void set(int v,const S& x) { check(v);splay(v);nodes_[v].value=x;pull(v); }
-  S prod(int v,int parent=-1) {
-    check(v);if(parent!=-1){bool removed=cut(v,parent);assert(removed);(void)removed;}
-    splay(v);S result=nodes_[v].product;
-    if(parent!=-1)link(v,parent);
-    return result;
-  }
+  S prod(int v,int parent=-1) { return nodes_[subtree(v,parent)].product; }
   void apply(int v,int parent,const F& f) {
-    check(v);if(parent!=-1){bool removed=cut(v,parent);assert(removed);(void)removed;}
-    splay(v);apply_node(v,f);if(parent!=-1)link(v,parent);
+    int x=subtree(v,parent);apply_node(x,f);
+    if(parent!=-1)pull(nodes_[x].parent);
   }
 };
-} // namespace blueberry
+}
