@@ -1,0 +1,92 @@
+import ast
+import csv
+from itertools import product
+from pathlib import Path
+from statistics import median
+import sys
+
+versions = ("main", "head")
+sizes = [(31, 30000), (4096, 50000), (100003, 100000)]
+loads = ["replace", "duplicates", "bounds", "range", "short", "miss", "extremes", "kth"]
+
+
+def require(ok, msg):
+    if not ok:
+        raise ValueError(msg)
+
+
+def read(source, repeats, cases, key):
+    with open(source) as f:
+        rows = list(csv.DictReader(f))
+    expected = [(case, i, v) for case in cases for i in range(1, repeats + 1) for v in versions]
+    records = {}
+    for row in rows:
+        entry = key(row), int(row["run"]), row["version"]
+        require(entry not in records, f"duplicate {entry}")
+        records[entry] = row
+    require(records.keys() == set(expected), "missing or unexpected workload, version or run")
+    return records
+
+
+def duration(r, key="cpu_ms", zero=False):
+    t = float(r[key])
+    require((t > 0 or (zero and t == 0)) and t < float("inf"), f"bad timing {r}")
+    return t
+
+
+def stats(samples):
+    return [round(median(samples), 6), min(samples), max(samples), " ".join(map(str, samples))]
+
+
+def synthetic(source, repeats, short):
+    cases = [(n, q, load) for (n, q), load in product([(31, 300000)] if short else sizes, loads)]
+    records = read(source, repeats, cases, lambda r: (int(r["n"]), int(r["q"]), r["case"]))
+    out = csv.writer(sys.stdout, lineterminator="\n")
+    out.writerow(["n", "q", "case", "version", "median_ms", "min_ms", "max_ms", "samples_ms",
+                  "build_ms", "operations_ms", "checksums"])
+    for case in cases:
+        checks = {}
+        for v in versions:
+            totals, builds, ops = [], [], []
+            for i in range(1, repeats + 1):
+                r = records[case, i, v]
+                h = int(r["checksum"])
+                require(0 <= h < 2**64 and checks.setdefault(i, h) == h, f"checksum at {case} run {i}")
+                totals.append(duration(r))
+                builds.append(duration(r, "build_ms", True))
+                ops.append(duration(r, "operations_ms"))
+                require(abs(builds[-1] + ops[-1] - totals[-1]) < 0.000002, f"total at {case}")
+            out.writerow([*case, v, *stats(totals), " ".join(map(str, builds)), " ".join(map(str, ops)),
+                          " ".join(map(str, checks.values())) if v == "head" else ""])
+
+
+def official(source, repeats):
+    script = ast.parse(Path(__file__).with_name("official.py.txt").read_text())
+    inputs = next(ast.literal_eval(x.value) for x in script.body
+                  if isinstance(x, ast.Assign) and getattr(x.targets[0], "id", "") == "cases")
+    cases = [(driver, name) for driver, _, names in inputs for name in names]
+    records = read(source, repeats, cases, lambda r: (r["driver"], r["case"]))
+    out = csv.writer(sys.stdout, lineterminator="\n")
+    out.writerow(["driver", "case", "version", "median_ms", "min_ms", "max_ms", "samples_ms"])
+    for v in versions:
+        combined = [0] * repeats
+        for case in cases:
+            samples = []
+            for i in range(1, repeats + 1):
+                row = records[case, i, v]
+                duration(row, "wall_ms")
+                require(int(row["rss_kib"]) > 0, f"bad RSS at {case}")
+                samples.append(duration(row))
+                combined[i - 1] += round(samples[-1] * 1000)
+            out.writerow([*case, v, *stats(samples)])
+        out.writerow(["all", "sum", v, *stats([x / 1000 for x in combined])])
+
+
+if __name__ == "__main__":
+    file, count, *options = sys.argv[1:]
+    if options == ["--official"]:
+        official(file, int(count))
+    elif options in ([], ["--short"]):
+        synthetic(file, int(count), bool(options))
+    else:
+        raise SystemExit("usage: summary.py.txt CSV REPEATS [--official|--short]")

@@ -1,0 +1,29 @@
+import csv
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+def run(compiler, baseline, work, repeats):
+    out = csv.writer(sys.stdout, lineterminator="\n")
+    out.writerow(["n", "q", "case", "run", "version", "build_ms", "operations_ms", "cpu_ms", "checksum"])
+    for v, inc in [("main", baseline), ("head", ".")]:
+        subprocess.run([compiler, "-std=gnu++20", "-O2", "-DNDEBUG", "-I", inc,
+                        Path(__file__).with_name("bench.cpp"), "-o", work / v], check=True)
+    for i in range(repeats + 1):
+        checks = {}
+        for v in (("main", "head") if i % 2 == 0 else ("head", "main")):
+            data = subprocess.check_output([work / v, str(82000 + i)], text=True)
+            for record in data.splitlines():
+                n, q, name, build, ops, total, checksum = record.split()
+                if checks.setdefault((n, q, name), checksum) != checksum:
+                    raise RuntimeError(f"{n} {q} {name} mismatch at run {i}")
+                if i:
+                    out.writerow([n, q, name, i, v, build, ops, total, checksum])
+            sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        run(sys.argv[1], Path(sys.argv[2]), Path(tmp), int(sys.argv[3]))
