@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cassert>
 #include <cstdlib>
 #include <iostream>
@@ -12,6 +13,26 @@ mint eval(const std::vector<mint>& f, mint x) {
   mint y = 0;
   for (auto it = f.rbegin(); it != f.rend(); ++it) y = y * x + *it;
   return y;
+}
+template<class Mint>
+void check_interpolation(unsigned seed) {
+  std::mt19937 rng(seed);
+  for (int n : {0, 1, 2, 15, 16, 17, 31, 32, 33, 63, 64, 65, 127, 128, 129, 255, 256, 257, 511, 512, 513, 1023}) {
+    std::vector<Mint> x(n), f(n), y(n);
+    const Mint step = n % 2 ? Mint(-1) : Mint(1 + rng() % (Mint::mod() - 1));
+    for (int i = 0; i < n; ++i) x[i] = step * i;
+    std::shuffle(x.begin(), x.end(), rng);
+    for (auto& a : f) a = rng();
+    if (n % 2 == 0) std::fill(f.begin() + n / 2, f.end(), Mint(0));
+    if (n == 257) std::fill(f.begin(), f.end(), Mint(0));
+    for (int i = 0; i < n; ++i)
+      for (auto it = f.rbegin(); it != f.rend(); ++it) y[i] = y[i] * x[i] + *it;
+    const auto x0 = x, y0 = y;
+    if (blueberry::polynomial_interpolation(x, y) != f || x0 != x || y0 != y) {
+      std::cerr << "interpolation seed=" << seed << " mod=" << Mint::mod() << " n=" << n << '\n';
+      std::exit(1);
+    }
+  }
 }
 int main(int argc, char** argv) {
   const unsigned seed = argc > 1 ? std::strtoul(argv[1], nullptr, 10) : 1;
@@ -32,4 +53,6 @@ int main(int argc, char** argv) {
       for (int i = 0; i < m; ++i) assert(shifted[i] == eval(f, start + mint(i)));
     }
   }
+  check_interpolation<mint>(seed);
+  check_interpolation<atcoder::static_modint<12289>>(seed);
 }
