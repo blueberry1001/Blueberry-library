@@ -9,6 +9,7 @@
 #include <numeric>
 #include <random>
 #include <set>
+#include <type_traits>
 #include <vector>
 
 using Mint = atcoder::modint998244353;
@@ -40,8 +41,80 @@ std::vector<T> product(const blueberry::Matrix<T>& a, const std::vector<T>& x) {
   for (int i=0;i<a.rows();++i) for(int j=0;j<a.cols();++j) result[i]+=a(i,j)*x[j];
   return result;
 }
+struct F9 {
+  int a = 0, b = 0;
+  F9() = default;
+  explicit F9(int x, int y = 0) : a((x % 3 + 3) % 3), b((y % 3 + 3) % 3) {}
+  bool operator==(const F9&) const = default;
+  F9 operator-() const { return F9(-a, -b); }
+  void operator-=(F9 y) { *this = F9(a - y.a, b - y.b); }
+  void operator*=(F9 y) { *this = F9(a * y.a - b * y.b, a * y.b + b * y.a); }
+  friend F9 operator*(F9 x, F9 y) { x *= y; return x; }
+  friend F9 operator/(F9 x, F9 y) {
+    if (y == F9{}) std::abort();
+    return x * F9(y.a, -y.b) * F9(y.a * y.a + y.b * y.b);
+  }
+};
+
+template<class T>
+void check_inverse(const char* field) {
+  std::mt19937_64 rng(seed);
+  auto sample = [&]() -> T {
+    const auto x = rng();
+    if constexpr (std::is_same_v<T, F9>) return F9(x % 3, x / 3 % 3);
+    else return T(x);
+  };
+  for (int n : {0, 1, 2, 3, 7, 15, 16, 17, 31, 32, 33, 63, 64, 65}) {
+    for (int mode = 0; mode < 4; ++mode) {
+      const bool singular = n && (mode & 1);
+      auto verify = [&](bool valid, const char* op) {
+        if (valid) return;
+        std::cerr << "seed=" << seed << " field=" << field << " n=" << n << " mode=" << mode
+                  << " failure=" << op << '\n';
+        std::exit(1);
+      };
+      std::vector<std::vector<T>> a(n, std::vector<T>(n));
+      for (int i = 0; i < n; ++i) {
+        for (int j = i; j < n; ++j) a[i][j] = sample();
+        if (a[i][i] == T{}) a[i][i] = T(1);
+      }
+      if (singular) a.back().back() = T{};
+      if (n) std::rotate(a.begin(), a.begin() + 1, a.end());
+      if (mode >= 2) for (int i = 0; i < n; ++i) for (int j = 0; j < n; ++j) if (j != i) {
+        const T factor = sample();
+        for (int k = 0; k < n; ++k) a[i][k] -= factor * a[j][k];
+      }
+      blueberry::Matrix<T> mat(n,n);
+      for (int i = 0; i < n; ++i) for (int j = 0; j < n; ++j) mat(i,j) = a[i][j];
+      const auto inverse = mat.inv();
+      verify(bool(inverse) == !singular, "existence");
+      verify(mat.rows() == n && mat.cols() == n, "input dimensions");
+      if (inverse) verify(inverse->rows() == n && inverse->cols() == n, "inverse dimensions");
+      for (int i = 0; i < n; ++i) for (int j = 0; j < n; ++j) {
+        verify(mat(i,j) == a[i][j], "input");
+        if (!inverse) continue;
+        T x(i == j), y(i == j);
+        for (int k = 0; k < n; ++k) {
+          x -= a[i][k] * (*inverse)(k,j);
+          y -= (*inverse)(i,k) * a[k][j];
+        }
+        verify(x == T{} && y == T{}, "inverse products");
+      }
+    }
+  }
+}
+
+void test_inverses() {
+  check_inverse<atcoder::modint998244353>("998244353");
+  check_inverse<atcoder::static_modint<2>>("2");
+  using Dynamic = atcoder::dynamic_modint<6>;
+  Dynamic::set_mod(1000000007);
+  check_inverse<Dynamic>("dynamic");
+  check_inverse<F9>("F9");
+}
 int main(int argc,char** argv) {
   seed=argc>1?std::strtoull(argv[1],nullptr,10):1; std::mt19937_64 rng(seed);
+  test_inverses();
   check(blueberry::bitwise_convolution_and<Mint>({},{}).empty(),"empty and");
   check(blueberry::bitwise_convolution_or<Mint>({},{}).empty(),"empty or");
   check(blueberry::bitwise_convolution_xor<Mint>({},{}).empty(),"empty xor");

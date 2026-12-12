@@ -267,6 +267,10 @@ auto determinant = a.det();
 
 正方行列の逆行列を返します。存在しなければ nullopt。
 
+- 拡大行列 $[A \mid I]$ の代わりに $n \times n$ の作業用コピーを使います。第 $k$ 列の処理開始時、左側の処理済みの列には右辺の対応する列を、残りには係数行列の未処理部分を保存しています。
+- 最初の非零ピボットが第 $p$ 行なら、第 $k$ 行と第 $p$ 行の交換と同時に、右辺の第 $k$ 列と第 $p$ 列も交換したとみなします。これで右辺の未処理列は引き続き単位行列の列です。右辺の第 $k$ 列だけを作業行列に移せば、未処理の他の右辺列を更新せずに掃き出せます。ピボットがない時点で特異と判定します。
+- 行交換に対応する列交換を順に掛けた置換行列を $P$ とすると、掃き出し後の作業行列は $A^{-1}P$ です。記録した交換を各行の中で逆順に適用して $A^{-1}$ を得ます。
+
 {% raw %}
 ```cpp
 auto inverse = a.inv();
@@ -439,6 +443,7 @@ const auto& directions = solution.basis;
 
 - 公式問題: [Determinant](https://judge.yosupo.jp/problem/matrix_det)、[Inverse](https://judge.yosupo.jp/problem/inverse_matrix)、[Rank](https://judge.yosupo.jp/problem/matrix_rank)、[System of Linear Equations](https://judge.yosupo.jp/problem/system_of_linear_equations)。対応 verify/math drivers を用意しています。
 - [公式の連立一次方程式仕様](https://github.com/yosupo06/library-checker-problems/blob/master/linear_algebra/system_of_linear_equations/task.md) と、[Fastest determinant 401316](https://judge.yosupo.jp/submission/401316)・[361510](https://judge.yosupo.jp/submission/361510) を調査。高速提出はブロック化・SIMD・遅延剰余などを使います。本APIは任意の正確な体を扱う単純な連続配列消去で、公開コードを転記していません。
-- `tests/random/algebra-expansion.cpp`: F3 の全入力ベクトル列挙による像の大きさ・解集合との独立比較、行列式の全置換展開、逆行列の積、空・特異・不整合・コピー・moveを検証。
+- `tests/random/algebra-expansion.cpp`: F3 の全入力ベクトル列挙による像の大きさ・解集合との独立比較、行列式の全置換展開、逆行列の積、空・特異・不整合・コピー・moveを検証。逆行列は連続する行交換、最後のピボットで判明する特異性、標数2、拡大体、動的な法も検証します。
+- `benchmark/perf_20261212_matrix_check.cpp` で F2 の4次と F3 の3次の全行列、分数の中間値上限を検証します。
 
 </details>

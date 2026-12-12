@@ -15,8 +15,6 @@ struct LinearSystem {
   std::vector<std::vector<T>> basis;
 };
 
-// Exact field elimination. Ordinary integers and epsilon-based floating point
-// elimination are not supported by this exact-zero/inverse contract.
 template <class T>
 class Matrix {
  public:
@@ -57,16 +55,37 @@ class Matrix {
   }
   std::optional<Matrix> inv() const {
     assert(rows_ == cols_ && cols_ <= std::numeric_limits<int>::max() / 2);
-    Matrix work(rows_, cols_ * 2);
-    for (int i = 0; i < rows_; ++i) {
-      for (int j = 0; j < cols_; ++j) work(i, j) = (*this)(i, j);
-      work(i, cols_ + i) = T(1);
+    const int n = rows_;
+    Matrix work = *this;
+    std::vector<std::pair<int, int>> swaps;
+    auto row = [&](int i) { return work.data_.data() + static_cast<std::size_t>(i) * n; };
+    using std::swap;
+    for (int k = 0; k < n; ++k) {
+      int p = k;
+      while (p < n && row(p)[k] == T{}) ++p;
+      if (p == n) return std::nullopt;
+      T* pivot = row(k);
+      if (p != k) {
+        swaps.emplace_back(k, p);
+        for (int j = 0; j < n; ++j) swap(pivot[j], row(p)[j]);
+      }
+      if (!(pivot[k] == T(1))) {
+        const T diagonal = pivot[k], inverse = T(1) / diagonal;
+        pivot[k] = T(1);
+        for (int j = 0; j < n; ++j) pivot[j] *= inverse;
+      }
+      for (int i = 0; i < n; ++i) {
+        T* target = row(i);
+        if (i == k || target[k] == T{}) continue;
+        const T factor = target[k];
+        target[k] = T{};
+        for (int j = 0; j < n; ++j) target[j] -= factor * pivot[j];
+      }
     }
-    if (static_cast<int>(work.eliminate(cols_, true).pivots.size()) != rows_) return std::nullopt;
-    Matrix result(rows_, cols_);
-    for (int i = 0; i < rows_; ++i)
-      for (int j = 0; j < cols_; ++j) result(i, j) = work(i, cols_ + j);
-    return result;
+    if (!swaps.empty()) for (int i = 0; i < n; ++i)
+      for (auto it = swaps.rbegin(); it != swaps.rend(); ++it)
+        swap(row(i)[it->first], row(i)[it->second]);
+    return work;
   }
   std::optional<LinearSystem<T>> solve(const std::vector<T>& rhs) const {
     assert(rhs.size() == static_cast<std::size_t>(rows_));
@@ -132,4 +151,4 @@ class Matrix {
   int rows_ = 0, cols_ = 0;
   std::vector<T> data_;
 };
-}  // namespace blueberry
+}
