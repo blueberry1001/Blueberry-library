@@ -1,0 +1,121 @@
+"""Check #104's eight CSV files and all README tables using an unpacked b34ec2f tree."""
+import ast
+import csv
+from decimal import Decimal as D
+from pathlib import Path
+import re
+from statistics import median
+import sys
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit(f"FAIL {message}")
+
+
+def rows(name):
+    with (folder / name).open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def cases(script):
+    code = ast.parse((folder / script).read_text(encoding="utf-8"))
+    return next(ast.literal_eval(node.value) for node in code.body
+                if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "cases")
+
+
+def compare(text, expected):
+    actual = list(map(D, re.findall(r"\d+(?:\.\d+)?", text)))
+    require(len(actual) == len(expected) and all(abs(a - b) <= D("0.0005")
+            for a, b in zip(actual, expected)), f"README {text!r}, expected {expected}")
+
+
+def micro(name, seeded=False, rejected=False):
+    script = "seeds.py.txt" if seeded else "run.py.txt"
+    keys = ["gcc", "clang"] if rejected else cases(script)
+    versions = ["pr98", "head"] if seeded else ["main", "pr98", "direct" if rejected else "head"]
+    iters = 30 if seeded else 12
+    source = rows(name)
+    require(len(source) == len(keys) * iters * len(versions), f"{name} row count")
+    results = {}
+    for n, row in enumerate(source, 2):
+        where = f"{name}:{n}"
+        require(None not in row and all(row.values()), where)
+        key = row["compiler"] if rejected else (int(row["n"]), int(row["q"]), row["shape"],
+                                                int(row["gap"]), int(row["add_pct"]))
+        i = int(row["seed" if seeded else "run"])
+        require(key in keys and 1 <= i <= iters, where)
+        build, ops, total = [D(row[k]) for k in ("build_ms", "ops_ms", "total_ms")]
+        require(all(x.is_finite() for x in (build, ops, total)) and build > 0 and ops >= 0, where)
+        require(D(str(round(float(build) + float(ops), 8))) == total, f"{where} total")
+        checksum = int(row["checksum"])
+        workload = (100000, 100000, "min", 1000, 100) if rejected else key
+        tag = (workload, i if seeded else None)
+        require(0 <= checksum < 2**64 and checks.setdefault(tag, checksum) == checksum,
+                f"{where} checksum")
+        group = results.setdefault((key, i), {})
+        require(row["version"] not in group, f"{where} duplicate version")
+        group[row["version"]] = (build, total)
+    for key in keys:
+        for i in range(1, iters + 1):
+            order = versions if seeded else versions[i % 3:] + versions[:i % 3]
+            if (seeded and i % 2 == 0) or (not seeded and i % 2 == 1):
+                order = order[::-1]
+            require(list(results.get((key, i), {})) == order, f"{name} {key} {i} order")
+    print(f"PASS {name} ({len(source)} rows)")
+    return results
+
+
+def official(name, repeats):
+    samples = rows(name)
+    inputs = cases("official.py.txt")
+    require(len(samples) == len(inputs) * repeats * 2, f"{name} row count")
+    for case in inputs:
+        data = [r for r in samples if r["case"] == case]
+        order = [(i, v) for i in range(1, repeats + 1)
+                 for v in (["head", "base"] if i % 2 else ["base", "head"])]
+        require([(int(r["run"]), r["version"]) for r in data] == order, f"{name} {case} order")
+        for r in data:
+            require(r["driver"] == "weighted-wavelet-matrix" and int(r["rss_kib"]) > 0
+                    and all(D(r[k]).is_finite() and D(r[k]) > 0 for k in ["wall_ms", "cpu_ms"]),
+                    f"{name} {case} {r['run']}")
+        if repeats != 24:
+            continue
+        base, head, wins, rss = table[case]
+        cpu, memory = [], []
+        for v, text in zip(["base", "head"], [base, head]):
+            group = [r for r in data if r["version"] == v]
+            times = [D(r["cpu_ms"]) for r in group]
+            compare(text, [median(times), min(times), max(times)])
+            cpu.append(times)
+            memory.append([D(r["rss_kib"]) for r in group])
+        compare(wins, [sum(a > b for a, b in zip(*cpu)), repeats])
+        compare(rss, [median(x) for x in memory])
+        require(all(a > b for a, b in zip(*memory)), f"{case} RSS")
+    print(f"PASS {name} ({len(samples)} rows)")
+
+
+if len(sys.argv) != 2:
+    raise SystemExit("Usage: python3 check104.py.txt ROOT")
+folder = Path(sys.argv[1]) / "docs/development/measurements/perf_20261212_wwm"
+lines = (folder / "README.md").read_text(encoding="utf-8").splitlines()
+data = [[x.strip() for x in s.split("|")[1:-1]] for s in lines if s.startswith("| ")]
+data = [r for r in data if r[0] not in ("順位0", "Q", "入力")]
+require(len(data) == 13, "README table lengths")
+table = {r[0]: r[1:] for r in data[8:]}
+checks = {}
+for col, compiler in enumerate(["g++", "clang++"]):
+    fixed = micro(compiler + ".csv")
+    micro("seeds-" + compiler + ".csv", seeded=True)
+    for row, gap in zip(data[:4], [10, 100, 1000, 10000]):
+        compare(row[0], [100 - D(100) / gap])
+        key = (100000, 0, "min", gap, 0)
+        compare(row[col + 1], [median(fixed[key, i][v][0] for i in range(1, 13))
+                               for v in ("main", "pr98", "head")])
+    for length, pct, *cells in data[4:8]:
+        key = (100000, int(length.removesuffix("万")) * 10000, "min", 1000, int(pct.removesuffix("%")))
+        compare(cells[col], [median(fixed[key, i][v][1] for i in range(1, 13)) for v in ("pr98", "head")])
+micro("rejected.csv", rejected=True)
+for count in [5, 20, 24]:
+    official(f"official{'' if count == 5 else count}.csv", count)
+print("PASS all 13 README rows and 120 paired RSS comparisons")

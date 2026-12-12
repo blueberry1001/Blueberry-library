@@ -1,0 +1,214 @@
+"""Check the offline 2D Fenwick measurements in a source archive of 4523a6e.
+
+Python 3.10+ with the standard library. Reads the archived CSV files and README
+only. No compilation, benchmark execution, or access to Git is required.
+"""
+
+import argparse
+import csv
+import math
+import re
+import sys
+from collections import defaultdict
+from itertools import product, zip_longest
+from pathlib import Path
+from statistics import median
+
+REPORT = Path("docs/development/measurements/perf_20261212_offline2d")
+COMPILERS = ("g++", "clang++")
+CASES = (
+    "max_random_00", "many_points_00", "many_queries_00", "power_of_2_00", "xy_concentrate_00",
+)
+OPERATIONS = ("build", "add", "pref", "sum", "mixed")
+INPUTS = [
+    ("31", "uniform"), ("31", "duplicates"), ("4096", "uniform"), ("4096", "duplicates"),
+    ("100003", "uniform"), ("100003", "sorted"), ("100003", "x8"), ("100003", "y8"),
+    ("100003", "duplicates"), ("100003", "one_x"),
+]
+NARROW = [("31", "duplicates"), ("4096", "uniform"), ("100003", "one_x")]
+SERIES = {
+    "": (12, INPUTS, ("main", "head")),
+    "earlier-": (10, INPUTS, ("main", "head")),
+    "narrow-": (12, NARROW, ("main", "only", "compact")),
+    "pilot-": (4, INPUTS, ("main", "trial", "pair", "ysort")),
+    "rec-": (9, INPUTS, ("main", "trial", "compact")),
+}
+OFFICIAL = {"official-": 8, "earlier-official-": 6}
+TIMING_FIELDS = "points distribution operation version median_ms min_ms max_ms samples_ms checksums"
+OFFICIAL_FIELDS = "case run version wall_ms cpu_ms rss_kib"
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def read_csv(path, fields):
+    columns = fields.split()
+    with path.open(encoding="utf-8", newline="") as source:
+        reader = csv.reader(source, strict=True)
+        require(next(reader, []) == columns, f"{path.name} has an invalid header")
+        for row in reader:
+            location = f"{path.name} line {reader.line_num}"
+            require(len(row) == len(columns), f"{location} has {len(row)} columns")
+            yield location, row
+
+
+def positive_ms(text, location):
+    try:
+        value = float(text)
+    except ValueError:
+        raise ValueError(f"{location} has invalid time {text!r}") from None
+    require(math.isfinite(value) and value > 0, f"{location} has invalid time {text!r}")
+    return value
+
+
+def check_series(path, repeats, inputs, versions):
+    # Build the full set independently so even a completely absent case is detected.
+    pending = {(n, dist, op, v) for (n, dist), op, v in product(inputs, OPERATIONS, versions)}
+    samples, hashes = {}, {}
+    for location, row in read_csv(path, TIMING_FIELDS):
+        key = tuple(row[:4])
+        require(key in pending, f"{location} has unexpected or duplicate key {key}")
+        pending.remove(key)
+        values = [positive_ms(t, location) for t in row[7].split()]
+        require(len(values) == repeats, f"{location} expected {repeats} samples")
+        stats = (round(median(values), 6), min(values), max(values))
+        fields = ("median", "min", "max")
+        for field, text, expected in zip(fields, row[4:7], stats, strict=True):
+            value = positive_ms(text, location)
+            require(value == expected, f"{location} expected {field} {expected}, found {text}")
+        samples[key] = values
+        if key[-1] == "main":
+            tokens = row[8].split()
+            require(len(tokens) == repeats, f"{location} expected {repeats} checksums")
+            for token in tokens:
+                valid = re.fullmatch(r"[0-9]{1,20}", token) and int(token) < 2**64
+                require(valid, f"{location} has invalid checksum {token!r}")
+            hashes[key[:3]] = tokens
+        else:
+            require(row[8] == "", f"{location} should only store checksums on main rows")
+    if pending:
+        raise ValueError(f"{path.name} missing {len(pending)} rows including {min(pending)}")
+    print(f"{path.name}  {len(samples)} rows")
+    return samples, hashes
+
+
+def check_official(path, repeats):
+    # The first measured run starts with head. Warmup results are not stored.
+    order = [
+        (case, str(i), v)
+        for case in CASES
+        for i in range(1, repeats + 1)
+        for v in (("head", "main") if i % 2 else ("main", "head"))
+    ]
+    cpu = defaultdict(list)
+    for expected, record in zip_longest(order, read_csv(path, OFFICIAL_FIELDS)):
+        require(record is not None, f"{path.name} missing row {expected}")
+        location, row = record
+        require(tuple(row[:3]) == expected, f"{location} expected {expected}, found {row[:3]}")
+        positive_ms(row[3], location)
+        cpu[row[0], row[2]].append(positive_ms(row[4], location))
+        require(re.fullmatch(r"[1-9][0-9]*", row[5]), f"{location} has invalid RSS {row[5]!r}")
+    print(f"{path.name}  {len(order)} rows")
+    return cpu, len(order)
+
+
+def displayed_pair(before, after):
+    # Match the report's rounding of raw samples, before CSV summary rounding.
+    return f"{median(before):.3f} → {median(after):.3f}"
+
+
+def expected_tables(official, timings):
+    yield ["入力", "GCC", "短縮", "Clang", "短縮"]
+    yield ["---", "---:", "---:", "---:", "---:"]
+    for case in CASES:
+        row = [case]
+        for compiler in COMPILERS:
+            before, after = (official[compiler][case, v] for v in ("main", "head"))
+            wins = sum(a > b for a, b in zip(before, after, strict=True))
+            row.extend([displayed_pair(before, after), f"{wins}/{len(before)}"])
+        yield row
+
+    yield ["P と条件", "GCC", "Clang"]
+    yield ["---", "---:", "---:"]
+    distributions = {
+        "uniform": "一様",
+        "sorted": "整列済み",
+        "x8": "x が8種類",
+        "y8": "y が8種類",
+        "duplicates": "重複",
+        "one_x": "x が1種類",
+    }
+    labels = {
+        "build": "構築",
+        "add": "加算",
+        "pref": "prefix",
+        "sum": "矩形和",
+        "mixed": "混合",
+    }
+    selected = [(n, d, "build") for n, d in INPUTS if n == "100003" or d == "uniform"]
+    selected.extend(("100003", "uniform", op) for op in OPERATIONS if op != "build")
+    selected.append(("100003", "duplicates", "sum"))
+    for n, dist, op in selected:
+        row = [f"{n} {distributions[dist]}・{labels[op]}"]
+        for compiler in COMPILERS:
+            before, after = (timings[compiler][n, dist, op, v] for v in ("main", "head"))
+            row.append(displayed_pair(before, after))
+        yield row
+
+
+def check_readme(path, csv_names, official, timings):
+    text = path.read_text(encoding="utf-8")
+    links = set(re.findall(r"\]\(([^()\s]+\.csv)\)", text))
+    require(links == csv_names, f"README.md CSV link mismatch {sorted(links ^ csv_names)}")
+    rows = []
+    for number, line in enumerate(text.splitlines(), 1):
+        if line.startswith("|"):
+            rows.append((number, [cell.strip() for cell in line.strip("|").split("|")]))
+    for expected, record in zip_longest(expected_tables(official, timings), rows):
+        require(record is not None, f"README.md missing row {expected}")
+        number, cells = record
+        require(cells == expected, f"README.md line {number} expected {expected}, found {cells}")
+    print(f"README.md  2 tables, {len(rows) - 4} data rows")
+
+
+def check(root):
+    directory = root / REPORT
+    names = {prefix + c + ".csv" for prefix in (*SERIES, *OFFICIAL) for c in COMPILERS}
+    found = {p.name for p in directory.glob("*.csv")}
+    if found != names:
+        missing, extra = sorted(names - found), sorted(found - names)
+        raise ValueError(f"{directory} missing {missing}, extra {extra}")
+    timings, official, hashes = {}, {}, {}
+    total = 0
+    for prefix, spec in SERIES.items():
+        for compiler in COMPILERS:
+            samples, checks = check_series(directory / f"{prefix}{compiler}.csv", *spec)
+            total += len(samples)
+            if not prefix:
+                timings[compiler] = samples
+            for key, tokens in checks.items():
+                reference = hashes.setdefault((prefix, key), tokens)
+                require(tokens == reference, f"{prefix}{compiler}.csv checksum mismatch for {key}")
+                if prefix == "earlier-":
+                    earlier = hashes["", key][:len(tokens)]
+                    require(tokens == earlier, f"earlier-{compiler}.csv checksum mismatch for {key}")
+    for prefix, repeats in OFFICIAL.items():
+        for compiler in COMPILERS:
+            cpu, count = check_official(directory / f"{prefix}{compiler}.csv", repeats)
+            total += count
+            if prefix == "official-":
+                official[compiler] = cpu
+    check_readme(directory / "README.md", names, official, timings)
+    print(f"PASS  {len(names)} CSV files, {total} data rows, matching cross-compiler checksums")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", metavar="ROOT", type=Path, help="extracted source archive")
+    args = parser.parse_args()
+    try:
+        check(args.root)
+    except (OSError, ValueError, csv.Error) as error:
+        sys.exit(f"FAIL  {error}")

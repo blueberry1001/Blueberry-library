@@ -1,0 +1,88 @@
+diff --git a/blueberry/data-structure/fenwick-tree.hpp b/blueberry/data-structure/fenwick-tree.hpp
+--- a/blueberry/data-structure/fenwick-tree.hpp
++++ b/blueberry/data-structure/fenwick-tree.hpp
+@@ -14,6 +14,3 @@
+       : n_(static_cast<int>(values.size())), data_(values) {
+-    for (int i = 0; i < n_; ++i) {
+-      const int parent = i | (i + 1);
+-      if (parent < n_) data_[parent] += data_[i];
+-    }
++    build();
+   }
+@@ -62,2 +59,12 @@
+  private:
++  template <class, class> friend class WeightedWaveletMatrix;
++  FenwickTree(const std::vector<T>& values, int n)
++      : n_(n), data_(values.cbegin(), values.cbegin() + n) { build(); }
++  void build() {
++    for (int i = 0; i < n_; ++i) {
++      const int parent = i | (i + 1);
++      if (parent < n_) data_[parent] += data_[i];
++    }
++  }
++
+   int n_;
+diff --git a/blueberry/data-structure/weighted-wavelet-matrix.hpp b/blueberry/data-structure/weighted-wavelet-matrix.hpp
+--- a/blueberry/data-structure/weighted-wavelet-matrix.hpp
++++ b/blueberry/data-structure/weighted-wavelet-matrix.hpp
+@@ -131,7 +131,8 @@
+     }
+     }
+     const int height = std::bit_width(static_cast<unsigned>(values_.size() - 1));
+-    std::vector<Weight> current(weights), next_weights(n_);
++    if (height == 0) return;
++    std::vector<Weight> current(height == 1 ? std::vector<Weight>{} : weights), next_weights(n_);
+     levels_.resize(height);
+     for (int h = 0; h < height; ++h) {
+       auto& level = levels_[h];
+@@ -143,23 +144,39 @@
+       for (int b = 0; b < blocks; ++b) {
+         const int start = b * 64, length = std::min(64, n_ - start);
+         std::uint64_t bits = 0;
+-        for (int j = length; j-- > 0;) bits = (bits << 1) | ((codes[start + j] >> shift) & 1);
++        if (length == 64 && std::equal(codes.begin() + start, codes.begin() + start + 63,
++                                       codes.begin() + start + 1)) {
++          bits = (codes[start] >> shift) & 1 ? ~std::uint64_t{} : 0;
++        } else {
++          for (int j = length; j-- > 0;) bits = (bits << 1) | ((codes[start + j] >> shift) & 1);
++        }
+         level.bits[b] = bits;
+         level.prefix[b] = ones;
+         ones += std::popcount(bits);
+       }
+       level.zeros = n_ - ones;
++      const auto& source = height == 1 ? weights : current;
+       int zero = 0, one = level.zeros;
+-      for (int i = 0; i < n_; ++i) {
+-        const int bit = (codes[i] >> shift) & 1;
+-        const int p = bit ? one : zero;
+-        next[p] = codes[i];
+-        next_weights[p] = current[i];
+-        zero += 1 - bit;
+-        one += bit;
+-      }
+-      level.weights = FenwickTree<Weight>(
+-          std::vector<Weight>(next_weights.cbegin(), next_weights.cbegin() + level.zeros));
++      for (int b = 0; b < blocks; ++b) {
++        const int start = b * 64, length = std::min(64, n_ - start);
++        const auto bits = level.bits[b];
++        if (bits == 0 || ~bits == 0) {
++          int& pos = bits ? one : zero;
++          std::copy_n(codes.begin() + start, length, next.begin() + pos);
++          std::copy_n(source.begin() + start, length, next_weights.begin() + pos);
++          pos += length;
++          continue;
++        }
++        for (int j = 0; j < length; ++j) {
++          const int bit = (bits >> j) & 1;
++          const int p = bit ? one : zero;
++          next[p] = codes[start + j];
++          next_weights[p] = source[start + j];
++          zero += 1 - bit;
++          one += bit;
++        }
++      }
++      level.weights = FenwickTree<Weight>(next_weights, level.zeros);
+       codes.swap(next);
+       current.swap(next_weights);
+     }
