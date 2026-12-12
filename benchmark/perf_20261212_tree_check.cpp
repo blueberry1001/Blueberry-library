@@ -61,6 +61,40 @@ void check_tour() {
   require(copy.prod(1, 0) == -46 && copy.prod(0, 1) == 1);
 }
 
+void check_chain(std::mt19937& rng) {
+  for (int n : {1, 2, 15, 16, 17, 255, 256, 257}) {
+    std::vector<int> order(n);
+    std::iota(order.begin(), order.end(), 0);
+    std::shuffle(order.begin(), order.end(), rng);
+    std::vector<std::vector<int>> tree(n);
+    for (int i = 1; i < n; ++i) {
+      tree[order[i - 1]].push_back(order[i]);
+      tree[order[i]].push_back(order[i - 1]);
+    }
+    blueberry::LinearLCA lca(tree, order[0]);
+    blueberry::HLD hld(tree, order[0]);
+    for (int i = 0; i < n; ++i) {
+      const int u = order[i];
+      require(hld.in(u) == i && hld.out(u) == n && hld.vertex_at(i) == u);
+      for (int j = 0; j < n; ++j) {
+        const int v = order[j], length = std::abs(i - j);
+        require(lca.lca(u, v) == order[std::min(i, j)] && lca.distance(u, v) == length);
+        require(hld.jump(u, v, length) == v);
+        require(hld.jump(u, v, length / 2) == order[i + (j - i) / 2]);
+        for (bool edge : {false, true}) {
+          int calls = 0;
+          hld.path_query(u, v, [&](int l, int r, bool reversed) {
+            ++calls;
+            require(l == std::min(i, j) + int(edge) && r == std::max(i, j) + 1);
+            require(reversed == (i > j));
+          }, edge);
+          require(calls == int(!edge || i != j));
+        }
+      }
+    }
+  }
+}
+
 int main(int argc, char** argv) {
   check_rerooting();
   check_tour();
@@ -68,7 +102,7 @@ int main(int argc, char** argv) {
   const int order[]{2, 5, 6, 9, 3, 7, 8, 1, 0, 4};
   for (int i = 0; i < 10; ++i) require(tied.vertex_at(i) == order[i]);
   std::mt19937 rng(argc > 1 ? std::strtoul(argv[1], nullptr, 10) : 20261212);
-  for (int n : {1, 2, 7, 16, 33, 65, 127}) {
+  for (int n : {1, 2, 7, 16, 33, 65, 127, 255, 256, 257}) {
     std::vector<int> label(n), parent(n), depth(n);
     std::iota(label.begin(), label.end(), 0);
     std::shuffle(label.begin(), label.end(), rng);
@@ -92,4 +126,5 @@ int main(int argc, char** argv) {
       require(hld.jump(u, v, depth[u] - depth[a]) == a);
     }
   }
+  check_chain(rng);
 }
