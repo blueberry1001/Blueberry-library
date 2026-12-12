@@ -1,0 +1,56 @@
+import csv
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def execute(binary, source, dest, expected):
+    with source.open("rb") as data, dest.open("wb") as result:
+        start = time.perf_counter_ns()
+        with subprocess.Popen([binary], stdin=data, stdout=result) as child:
+            pid, status, usage = os.wait4(child.pid, 0)
+            child.returncode = os.waitstatus_to_exitcode(status)
+        elapsed = (time.perf_counter_ns() - start) / 1e6
+    if child.returncode or pid != child.pid or digest(dest) != expected:
+        raise RuntimeError(f"{binary} failed on {source}")
+    return round(elapsed, 3), round((usage.ru_utime + usage.ru_stime) * 1000, 3), usage.ru_maxrss
+
+
+def run(compiler, baseline, work, repeats, problems):
+    out = csv.writer(sys.stdout, lineterminator="\n")
+    out.writerow(["problem", "case", "run", "version", "wall_ms", "cpu_ms", "rss_kib"])
+    for driver, folder in [("persistent-array", "persistent_queue"),
+                           ("online-persistent-unionfind", "persistent_unionfind")]:
+        src = Path("verify/data-structure") / (driver + ".test.cpp")
+        for name, inc in [("main", baseline), ("head", ".")]:
+            subprocess.run([compiler, "-std=gnu++20", "-O2", "-DNDEBUG", "-I", inc,
+                            src, "-o", work / name], check=True)
+        p = problems / "data_structure" / folder
+        hashes = json.loads((p / "hash.json").read_text())
+        cases = sorted(x[:-3] for x in hashes if x.endswith(".in"))
+        if len(cases) != 14:
+            raise ValueError(f"expected 14 cases for {folder}")
+        for case in cases:
+            source = p / "in" / (case + ".in")
+            if digest(source) != hashes[source.name]:
+                raise ValueError(f"input hash mismatch for {source}")
+            for i in range(repeats + 1):
+                for version in (("main", "head") if i % 2 == 0 else ("head", "main")):
+                    stats = execute(work / version, source, work / "res", hashes[case + ".out"])
+                    if i:
+                        out.writerow([folder, case, i, version, *stats])
+                        sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        run(sys.argv[1], Path(sys.argv[2]), Path(tmp), int(sys.argv[3]), Path(sys.argv[4]))

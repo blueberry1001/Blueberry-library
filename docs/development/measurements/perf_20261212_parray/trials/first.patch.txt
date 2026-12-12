@@ -1,0 +1,17 @@
+--- a/blueberry/data-structure/persistent-array.hpp
++++ b/blueberry/data-structure/persistent-array.hpp
+@@ -106,12 +106,8 @@
+     check_version(version);
+     assert(0 <= p && p < n_);
+     int node = roots_[version];
+-    if (!node) return initial_;
+-    for (int h = height_; h; --h) {
+-      node = nodes_[node].child[digit(p, h)];
+-      if (!node) return initial_;
+-    }
+-    return values_[node - 1].value;
++    for (int h = height_; node && h; --h) node = nodes_[node].child[digit(p, h)];
++    return node ? values_[node - 1].value : initial_;
+   }
+   int set(int version, int p, const T& value) {
+     check_version(version);
