@@ -10,7 +10,7 @@ inline std::optional<std::int64_t> mod_sqrt(std::int64_t a, std::int64_t prime_m
   const std::int64_t p = prime_mod;
   a %= p;
   if (a < 0) a += p;
-  if (a == 0 || p == 2) return a;
+  if (a < 2) return a;
   auto power = [p](std::int64_t x, std::int64_t exponent) {
     std::int64_t result = 1;
     for (; exponent; exponent >>= 1, x = x * x % p)
@@ -22,23 +22,38 @@ inline std::optional<std::int64_t> mod_sqrt(std::int64_t a, std::int64_t prime_m
     if (root * root % p != a) return std::nullopt;
     return std::min(root, p - root);
   }
+  auto nonresidue = [p]() -> std::int64_t {
+    if (p % 8 == 5) return 2;
+    for (std::uint32_t z = 3; ; z += 2) {
+      std::uint32_t x = z, y = static_cast<std::uint32_t>(p);
+      bool negative = false;
+      while (x > 1) {
+        if (x & 1) {
+          negative ^= x % 4 == 3 && y % 4 == 3;
+          const auto r = y % x;
+          y = x;
+          x = r;
+        } else {
+          negative ^= y % 8 == 3 || y % 8 == 5;
+          x >>= 1;
+        }
+      }
+      if (negative) return z;
+    }
+  };
   std::int64_t odd = p - 1;
   int twos = 0;
   while (!(odd & 1)) odd >>= 1, ++twos;
   const auto t = power(a, odd / 2);
-  std::int64_t root = t * a % p, residue = root * t % p, legendre = residue;
-  for (int i = 1; i < twos; ++i) legendre = legendre * legendre % p;
-  if (legendre != 1) return std::nullopt;
-  std::int64_t nonresidue = 2;
-  while (power(nonresidue, (p - 1) / 2) == 1) ++nonresidue;
-  std::int64_t c = power(nonresidue, odd);
+  std::int64_t root = t * a % p, residue = root * t % p, c = 0;
   while (residue != 1) {
-    int exponent = 0;
-    for (std::int64_t x = residue; x != 1; x = x * x % p) ++exponent;
-    std::int64_t correction = c;
-    for (int i = 0; i < twos - exponent - 1; ++i) correction = correction * correction % p;
-    root = root * correction % p;
-    c = correction * correction % p;
+    int exponent = 1;
+    for (std::int64_t x = residue; x != p - 1; x = x * x % p)
+      if (++exponent == twos) return std::nullopt;
+    if (!c) c = power(nonresidue(), odd);
+    for (int i = exponent + 1; i < twos; ++i) c = c * c % p;
+    root = root * c % p;
+    c = c * c % p;
     residue = residue * c % p;
     twos = exponent;
   }
