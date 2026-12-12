@@ -36,6 +36,11 @@ documentation_of: //blueberry/string/aho-corasick.hpp
 - `AhoCorasick<Alphabet = 26, First = 'a'>` の文字集合はunsigned byteの `[First, First + Alphabet)` です。`1 <= Alphabet`、`First + Alphabet <= 256` が必要で、本文もこの範囲内に限ります。UTF-8の文字単位処理ではありません。
 - 空TrieはV=1、空文字列のIDは0です。IDは初めてprefixが現れた順で、追加・buildで変わりません。
 - `V <= INT_MAX`、`M < LLONG_MAX` が必要です。遷移はdenseな表で保持します。
+- 登録時には、既存の最長 prefix の先をまとめて確保します。構築前の `sole_edge_or_link` は
+  葉なら -1、子が1個ならその文字の添字、複数なら Alphabet です。幅優先順にこの値を
+  suffix link で上書きし、子が高々1個なら link 先の遷移表を一括コピーして実辺を戻します。
+- 構築後も root 以外の各ノードの ID と suffix link を幅優先順のペアで保持し、
+  `count()` の集計ではこの配列を逆順に走査します。ペアが8バイトの環境では約8(V−1)バイトです。
 - 通常のコピーは独立した値コピーで、時間・追加メモリはO(σ max(V,R))以内です。
 
 </details>
@@ -50,7 +55,11 @@ int main() {
   blueberry::AhoCorasick<> ac;
   int he = ac.add("he"), she = ac.add("she"), empty = ac.add("");
   assert(ac.add("he") == he);
+  auto copy = ac;
+  int e = copy.add("e");
+  copy.build();
   ac.build();
+  assert(copy.link(he) == e && ac.link(he) == 0);
   auto counts = ac.count("shehe");
   assert(counts[he] == 2 && counts[she] == 1 && counts[empty] == 6);
   int state = 0;
