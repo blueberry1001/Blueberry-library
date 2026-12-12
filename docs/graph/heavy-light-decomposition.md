@@ -96,7 +96,7 @@ int main() {
 <details class="api-operation" id="construct" markdown="1">
 <summary><code>HLD hld(tree, root = 0)</code> — O(N)</summary>
 
-親・深さ・部分木サイズ・heavy child・Euler順を反復処理で構築します。メモリは O(N) です。
+幅優先順を逆にたどって部分木サイズと heavy child を決めます。最大サイズの子が複数ある場合は隣接リストの先頭側を優先します。各部分木の区間では親の直後を heavy child に割り当て、残りの子の部分木は隣接リスト順に右端から配置します。メモリは O(N) です。
 
 {% raw %}
 ```cpp
@@ -369,6 +369,7 @@ int middle = hld.jump(2, 3, 2);
 `u` から `v` へのパスを半開区間に分け、パス順に `f(left,right)` または
 `f(left,right,reversed)` を呼びます。3引数版の `reversed=true` は `[left,right)` を右から左へ辿る区間です。
 `edge=true` ではLCAの位置だけを除き、親辺を深い側の頂点位置で表します。
+終点側の区間を一時保存し、逆順に取り出してパス順を保ちます。light edge を下るたびに部分木サイズが半分以下になるので、保存する区間数は int の値ビット数以内です。
 
 {% raw %}
 ```cpp

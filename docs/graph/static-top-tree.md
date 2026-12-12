@@ -33,6 +33,7 @@ Nを頂点数とすると、構築O(N log(N+1))以下、格納量O(N)、setは�
 - 型は`StaticTopTree<V, Path, Point, add_vertex, add_edge, compress, rake, point_identity>`です。Path・Pointはデフォルト構築・コピー可能、Vはコピー可能とします。
 - 計算量はcallback・値コピー・破棄がO(1)の場合です。算術のオーバーフローは呼び出し側で防いでください。
 - heavy pathの直列結合をcompress、light subtreeの並列結合をrakeとして二分式木にします。元の部分木サイズによるweighted medianで構築し、式木の高さをO(log N)に保ちます。
+- 構築中は各処理で未結合の頂点集合が互いに素なので、作業用の配列と重みの累積和を全パスで共有できます。式木のノードは頂点 N 個、light edge に対応する単項ノードが最大 N−1 個、二項結合が最大 N−1 個です。
 - ACLの区間データ構造では木の分岐のDPをそのまま扱えないため追加しています。辺を動的に変更する場合はDynamic Top Treeを使います。
 
 ### callback の意味 {#callback-の意味}

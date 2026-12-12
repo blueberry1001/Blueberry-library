@@ -107,7 +107,7 @@ assertを無効化した場合も不正な木を渡してよいわけではあ�
 [MtSaka ReRooting](https://mtsaka.github.io/library/graph/tree/rerooting.hpp) の
 2方向の木DP・prefix/suffixによる除外計算・callback設計を比較し、標準的な全方位木DPから独立に実装しました。
 コードの転用はしていません。本実装では反復巡回、辺ID順の非可換併合、明示的な頂点追加と辺遷移、
-再利用する一時vectorを採用しています。callbackはテンプレート引数とし、`std::function` を使いません。
+辺ID順に並べた連続した隣接リストを採用しています。子からの寄与を一度計算して保存し、逆方向の遷移で同じ領域を上書きします。各子の計算結果を入れる場所には、親の処理中だけその辺より前の累積値を置きます。callbackはテンプレート引数とし、`std::function` を使いません。
 
 公式問題は [Tree Path Composite Sum](https://judge.yosupo.jp/problem/tree_path_composite_sum)。
 検証コードはACL modintで `{sum,count}` を持ち、辺 `bx+c` を通す際に `sum=b*sum+c*count` とします。

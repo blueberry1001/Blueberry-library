@@ -33,7 +33,8 @@ Nを頂点数とすると、構築・メモリO(N)、各操作O(1)です。
 ## 概要・前提 {#概要前提}
 
 - `1 <= N <= INT_MAX/2`、頂点番号は`[0,N)`です。距離はintに収まります。
-- 計算量はword RAMで比較・整数操作をO(1)とします。Euler tourを反復DFSで構築し、深さ列をLinearRMQで処理します。再帰の深さNを使いません。
+- 計算量はword RAMで比較・整数操作をO(1)とします。反復 DFS の訪問順に深さと親を各 N 個並べ、深さ列に LinearRMQ を構築します。
+- 異なる頂点の 0 始まりの訪問番号を `l < r` とすると、区間 `(l, r]` は LCA の真の子孫だけを含み、後の頂点へ向かう LCA の子を必ず含みます。よって最小深さの頂点の親が LCA です。同一頂点のときはその頂点を返します。
 - 入力木は構築後に破棄でき、辺・根の動的変更はできません。返り値は値で、参照の無効化はありません。Dは代入先の旧保持要素数です。
 - 既存のdoubling LCA・Sparse Table LCAは変更しません。
 
@@ -195,6 +196,6 @@ assert(t.distance(2,3)==3);
 
 ## 出典・検証 {#出典検証}
 
-[Bender–Farach-Colton 論文](https://www3.cs.stonybrook.edu/~bender/newpub/BenderFa00-lca.pdf) の Euler tour/RMQ 帰着と既存 LowestCommonAncestorRMQ を比較。本実装の RMQ 部分は ±1 専用表ではなく LinearRMQ。公式 `lca` を `verify/graph/linear-lca.test.cpp` で検証。ランダム木・星・パスを親登りと BFS 距離で比較する。
+[Bender–Farach-Colton 論文](https://www3.cs.stonybrook.edu/~bender/newpub/BenderFa00-lca.pdf) の Euler tour/RMQ 帰着と既存 LowestCommonAncestorRMQ を比較。本実装では DFS で最初に訪問したときだけ深さを記録し、LinearRMQ を使います。公式 `lca` を `verify/graph/linear-lca.test.cpp` で検証。ランダム木・星・パスを親登りと BFS 距離で比較する。
 
 </details>

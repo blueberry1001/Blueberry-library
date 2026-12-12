@@ -1,78 +1,75 @@
 #pragma once
 
-#include <cassert>
 #include <cstddef>
 #include <utility>
 #include <vector>
 
 namespace blueberry {
 
-/**
- * @brief Iterative all-roots tree DP; merge follows incident edge ID order.
- *
- * add_vertex(merged, v) includes vertex v. transfer(value, edge_id, from, to)
- * moves a rooted component's value across the edge from `from` to `to`.
- * merge is associative with two-sided identity; commutativity is not required.
- */
 template <class T, class Merge, class AddVertex, class Transfer>
 std::vector<T> rerooting(int n, const std::vector<std::pair<int, int>>& edges,
                         T identity, Merge merge, AddVertex add_vertex, Transfer transfer) {
-  assert(n >= 0);
-  assert(edges.size() == static_cast<std::size_t>(n == 0 ? 0 : n - 1));
   if (n == 0) return {};
-  std::vector<std::vector<std::pair<int, int>>> graph(n);
-  for (int id = 0; id < n - 1; ++id) {
-    const auto [u, v] = edges[id];
-    assert(0 <= u && u < n && 0 <= v && v < n && u != v);
-    graph[u].emplace_back(v, id);
-    graph[v].emplace_back(u, id);
+  std::vector<std::size_t> start(static_cast<std::size_t>(n) + 1);
+  for (auto [u, v] : edges) {
+    ++start[u];
+    ++start[v];
   }
-  std::vector<int> parent(n, -1), order{0};
+  for (std::size_t v = 1; v < start.size(); ++v) start[v] += start[v - 1];
+  std::vector<std::pair<int, int>> graph(2 * edges.size());
+  for (int id = n - 2; id >= 0; --id) {
+    const auto [u, v] = edges[id];
+    graph[--start[u]] = {v, id};
+    graph[--start[v]] = {u, id};
+  }
+
+  std::vector<int> parent(n), order;
   order.reserve(n);
-  parent[0] = 0;
-  for (int i = 0; i < static_cast<int>(order.size()); ++i) {
+  order.push_back(0);
+  for (int i = 0; i < n; ++i) {
     const int v = order[i];
-    for (const auto& [to, id] : graph[v]) {
-      (void)id;
+    for (auto j = start[v]; j < start[v + 1]; ++j) {
+      const int to = graph[j].first;
       if (to == parent[v]) continue;
-      assert(parent[to] == -1);
       parent[to] = v;
       order.push_back(to);
     }
   }
-  assert(static_cast<int>(order.size()) == n);
 
-  std::vector<T> down(n, identity), up(n, identity), result(n, identity);
+  std::vector<T> dp(n, identity), result(n, identity);
   for (auto it = order.rbegin(); it != order.rend(); ++it) {
     const int v = *it;
     T value = identity;
-    for (const auto& [to, id] : graph[v]) {
-      if (to != parent[v]) value = merge(value, transfer(down[to], id, to, v));
+    for (auto j = start[v]; j < start[v + 1]; ++j) {
+      const auto [to, id] = graph[j];
+      if (to == parent[v]) continue;
+      dp[to] = transfer(result[to], id, to, v);
+      value = merge(value, dp[to]);
     }
-    down[v] = add_vertex(value, v);
+    result[v] = add_vertex(value, v);
   }
 
-  // Reuse temporary storage; no per-vertex prefix/suffix allocations on chains.
-  std::vector<T> incoming, prefix;
   for (const int v : order) {
-    incoming.clear();
-    prefix.clear();
-    prefix.push_back(identity);
-    for (const auto& [to, id] : graph[v]) {
-      incoming.push_back(to == parent[v] ? up[v] : transfer(down[to], id, to, v));
-      prefix.push_back(merge(prefix.back(), incoming.back()));
+    T prefix = identity;
+    for (auto j = start[v]; j < start[v + 1]; ++j) {
+      const int to = graph[j].first;
+      if (to != parent[v]) result[to] = prefix;
+      prefix = merge(prefix, dp[to == parent[v] ? v : to]);
     }
-    result[v] = add_vertex(prefix.back(), v);
+    result[v] = add_vertex(prefix, v);
     T suffix = identity;
-    for (int i = static_cast<int>(graph[v].size()) - 1; i >= 0; --i) {
-      const auto [to, id] = graph[v][i];
-      if (to != parent[v]) {
-        up[to] = transfer(add_vertex(merge(prefix[i], suffix), v), id, v, to);
+    for (auto j = start[v + 1]; j > start[v];) {
+      const auto [to, id] = graph[--j];
+      if (to == parent[v]) {
+        suffix = merge(dp[v], suffix);
+      } else {
+        T value = merge(result[to], suffix);
+        suffix = merge(dp[to], suffix);
+        dp[to] = transfer(add_vertex(value, v), id, v, to);
       }
-      suffix = merge(incoming[i], suffix);
     }
   }
   return result;
 }
 
-}  // namespace blueberry
+}
