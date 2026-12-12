@@ -84,6 +84,9 @@ assert((ids == std::vector<int>{0, 1}));
 
 ## 出典・検証 {#出典検証}
 
+- 接頭辞関数では直前の一致長を引き継ぎ、比較が失敗したときだけ短い候補へ移ります。
+  KMP は先頭要素が一致し得る開始位置を探してから接頭辞関数を構築します。
+  残る開始位置が末尾の1か所だけなら直接比較します。
 - [KACTL KMP](https://github.com/kth-competitive-programming/kactl/blob/main/content/strings/KMP.h)（CC0）を調査し区切り不要方式で独立実装。
   公式 AOJ `ALDS1_14_B`（Library Checker ではない）と固定 seed の愚直比較、空文字列・重複・NUL を検証。
   候補比較は `docs/development/sequence-batch-two.md`。
