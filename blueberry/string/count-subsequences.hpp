@@ -31,8 +31,9 @@ Count count_subsequences(const Sequence& sequence) {
       using U = std::make_unsigned_t<Symbol>;
       Symbol low = sequence[0], high = low;
       constexpr bool compact = std::is_trivially_copyable_v<Count> && sizeof(Count) <= sizeof(std::size_t);
-      const std::uintmax_t limit = compact ? n - 1 :
-          std::min({std::size_t(65535), n / 2, std::size_t(262144) / sizeof(Count)});
+      const std::uintmax_t limit = compact
+          ? 2 * std::min(n, std::vector<Count>().max_size() / 2) - 1
+          : std::min({std::size_t(65535), n / 2, std::size_t(262144) / sizeof(Count)});
       bool narrow = true;
       for (std::size_t k = 1; k <= 8; ++k) {
         Symbol x = sequence[k == 8 ? n - 1 : n / 8 * k];

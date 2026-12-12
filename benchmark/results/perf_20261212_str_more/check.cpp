@@ -31,7 +31,7 @@ template <class T>
 void check_count() {
   using Mint = atcoder::modint998244353;
   for (int n : {255, 256, 257, 4096, 65535, 65536, 65537, 131072}) {
-    for (int diff : {n - 2, n - 1, n, n + 1}) {
+    for (int diff : {n - 2, n - 1, n, n + 1, 2 * n - 2, 2 * n - 1, 2 * n, 2 * n + 1}) {
       for (T low : {std::numeric_limits<T>::min(), T(std::numeric_limits<T>::max() - diff)}) {
         std::vector<T> a(n, low);
         a[n - 2] = low + diff;

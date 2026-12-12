@@ -15,7 +15,7 @@ int main() {
   mt19937 rng(20261212);
   for (int n : {256, 4096, 500000}) {
     for (string shape : {"dense", "permutation", "sorted", "offset", "limits", "two", "biased",
-                         "outside", "outlier", "rare", "wide", "narrow", "unary"}) {
+                         "outside", "outlier", "rare", "twice", "larger", "sparse", "wide", "narrow", "unary"}) {
       vector<vector<int>> inputs(max(1, 32768 / n), vector<int>(n));
       for (auto& a : inputs) {
         for (int i = 0; i < n; ++i) {
@@ -29,6 +29,9 @@ int main() {
           if (shape == "outside") a[i] = i == 0 ? 0 : i == n - 1 ? n : x;
           if (shape == "outlier") a[i] = i == n - 2 ? numeric_limits<int>::max() : x;
           if (shape == "rare") a[i] = i == n - 2 ? n : i % 2 ? n - 1 : 0;
+          if (shape == "twice") a[i] = i == 0 ? 0 : i == n - 1 ? 2 * n - 1 : static_cast<int>(rng() % (2 * n));
+          if (shape == "larger") a[i] = i == 0 ? 0 : i == n - 1 ? 2 * n : static_cast<int>(rng() % (2 * n));
+          if (shape == "sparse") a[i] = i == n - 2 ? 2 * n : i % 2 ? 2 * n - 1 : 0;
           if (shape == "wide") a[i] = static_cast<int>(rng());
           if (shape == "narrow") a[i] = x % 32;
         }
