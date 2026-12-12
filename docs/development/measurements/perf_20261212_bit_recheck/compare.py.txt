@@ -1,0 +1,20 @@
+import csv
+import statistics
+import sys
+from collections import defaultdict
+
+cases = defaultdict(dict)
+for row in csv.DictReader(open(sys.argv[1])):
+    cases[row["n"], row["operation"]][row["version"]] = list(map(float, row["samples_ms"].split()))
+out = csv.writer(sys.stdout, lineterminator="\n")
+out.writerow(["n", "operation", "base", "new", "base_ms", "new_ms", "median_ratio", "new_faster", "pairs"])
+for (n, op), times in cases.items():
+    for base, new in [("pr98", "head"), ("head", "candidate")]:
+        if new not in times:
+            continue
+        a, b = times[base], times[new]
+        if len(a) != len(b) or not a:
+            raise RuntimeError("unpaired results")
+        ratios = [y / x for x, y in zip(a, b)]
+        out.writerow([n, op, base, new, statistics.median(a), statistics.median(b),
+                      round(statistics.median(ratios), 4), sum(y < x for x, y in zip(a, b)), len(a)])

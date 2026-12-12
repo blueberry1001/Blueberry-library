@@ -1,0 +1,11 @@
+--- a/blueberry/data-structure/fenwick-tree.hpp
++++ b/blueberry/data-structure/fenwick-tree.hpp
+@@ -34 +34,7 @@
+-    for (std::size_t i = index; i < static_cast<std::size_t>(n_); i |= i + 1) data_[pos(i)] += value;
++    const auto n = static_cast<std::size_t>(n_);
++    std::size_t i = index;
++    if (i < block) {
++      do { data_[i] += value; i |= i + 1; } while (i < std::min(n, block));
++      if (i >= n) return;
++    }
++    do { data_[pos(i)] += value; i |= i + 1; } while (i < n);
