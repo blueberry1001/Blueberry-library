@@ -50,7 +50,13 @@ void check_boundaries(std::uint64_t seed) {
         for (int j = i; j; --j) dp[j] = dp[j - 1] + M(j) * dp[j];
         dp[0] = 0;
       }
-      verify("stirling", 0, dp, blueberry::stirling_second<M>(n));
+      const auto row = blueberry::stirling_second<M>(n);
+      verify("stirling", 0, dp, row);
+      for (M x : {M(-1), M(rng())}) {
+        M sum = 0;
+        for (int k = n; k >= 0; --k) sum = sum * (x - k) + row[k];
+        verify("falling factorial", x, {x.pow(n)}, {sum});
+      }
     }
     P f(n);
     for (auto& x : f) x = rng();

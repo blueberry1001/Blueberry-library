@@ -14,14 +14,19 @@ std::vector<Mint> stirling_second(int n) {
   static_assert(atcoder::internal::is_static_modint<Mint>::value);
   assert(0 <= n && n < Mint::mod());
   assert((Mint::mod() - 1) % std::bit_ceil(2 * static_cast<std::size_t>(n) + 1) == 0);
-  if (n == 0) return {Mint(1)};
-  if (n == 1) return {Mint(0), Mint(1)};
-  std::vector<Mint> a, b;
-  if (n > 61) {
-    const auto z = std::bit_ceil(2 * static_cast<std::size_t>(n) - 2);
-    a.reserve(z);
-    b.reserve(z);
+  if (n <= 61) {
+    std::vector<Mint> row(n + 1);
+    row[0] = 1;
+    for (int i = 1; i <= n; ++i) {
+      for (int k = i; k; --k) row[k] = row[k - 1] + Mint(k) * row[k];
+      row[0] = 0;
+    }
+    return row;
   }
+  const auto z = std::bit_ceil(2 * static_cast<std::size_t>(n) - 2);
+  std::vector<Mint> a, b;
+  a.reserve(z);
+  b.reserve(z);
   a.resize(n);
   b.resize(n);
   a[1] = 1;
