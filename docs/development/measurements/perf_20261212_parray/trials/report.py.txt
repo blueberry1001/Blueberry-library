@@ -1,0 +1,34 @@
+import csv
+from itertools import product
+from statistics import median
+import sys
+
+
+def report(path):
+    versions = ["main", "head", "null"]
+    modes = ["self", "deep", "branch", "chain", "fork", "uf_self", "uf_linear"]
+    runs = range(1, 7)
+    data = {}
+    with open(path) as stream:
+        for row in csv.DictReader(stream):
+            key = row["mode"], int(row["run"]), row["version"]
+            if key in data:
+                raise ValueError(f"duplicate {key}")
+            data[key] = row
+    if data.keys() != set(product(modes, runs, versions)):
+        raise ValueError("missing or unexpected data")
+    print(path)
+    for mode in modes:
+        for i in runs:
+            if len({data[mode, i, v]["checksum"] for v in versions}) != 1:
+                raise ValueError(f"mismatch at {mode}, {i}")
+        for v in versions:
+            rows = [data[mode, i, v] for i in runs]
+            total = [sum(float(x[k]) for k in ["build_ms", "update_ms", "query_ms"]) for x in rows]
+            update = [float(x["update_ms"]) for x in rows]
+            print(mode, v, "median", round(median(total), 3), "range", round(min(total), 3),
+                  round(max(total), 3), "update", round(median(update), 3))
+
+
+for path in sys.argv[1:]:
+    report(path)
