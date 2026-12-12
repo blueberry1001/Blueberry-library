@@ -91,9 +91,14 @@ class WeightedCsrGraph {
   WeightedCsrGraph() = default;
   WeightedCsrGraph(int n, const std::vector<std::tuple<int, int, Cost>>& edges)
       : offsets_(static_cast<std::size_t>(n) + 1), edges_(edges.size()) {
-    for (const auto& edge : edges) ++offsets_[static_cast<std::size_t>(std::get<0>(edge)) + 1];
-    for (int i = 0; i < n; ++i) offsets_[i + 1] += offsets_[i];
-    auto position = offsets_;
+    auto position = offsets_.begin() + 1;
+    for (const auto& edge : edges) ++position[std::get<0>(edge)];
+    std::size_t start = 0;
+    for (int i = 0; i < n; ++i) {
+      const auto degree = position[i];
+      position[i] = start;
+      start += degree;
+    }
     for (const auto& [from, to, cost] : edges) edges_[position[from]++] = {to, cost};
   }
   WeightedCsrGraph(const WeightedCsrGraph&) = default;
