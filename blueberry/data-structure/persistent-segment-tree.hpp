@@ -73,10 +73,11 @@ class PersistentSegmentTree {
     else right = update(right, m, r, p, value, combine);
     return append({op_(nodes_[left].value, nodes_[right].value), left, right});
   }
+  T node_value(int v) const { return nodes_[v].value; }
   T prefix(int v, int l, int r, int b) const {
     while (v && b < r) {
       const int m = l + (r - l) / 2;
-      if (b > m) return op_(T(nodes_[nodes_[v].left].value), prefix(nodes_[v].right, m, r, b));
+      if (b > m) return op_(node_value(nodes_[v].left), prefix(nodes_[v].right, m, r, b));
       v = nodes_[v].left;
       r = m;
     }
@@ -85,7 +86,7 @@ class PersistentSegmentTree {
   T suffix(int v, int l, int r, int a) const {
     while (v && l < a) {
       const int m = l + (r - l) / 2;
-      if (a < m) return op_(suffix(nodes_[v].left, l, m, a), T(nodes_[nodes_[v].right].value));
+      if (a < m) return op_(suffix(nodes_[v].left, l, m, a), node_value(nodes_[v].right));
       v = nodes_[v].right;
       l = m;
     }
