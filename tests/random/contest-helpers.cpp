@@ -11,6 +11,14 @@ struct SmallField {
   SmallField operator*(SmallField other) const { return SmallField(value * other.value); }
   SmallField inv() const { for (int x = 1; x < 7; ++x) if (value * x % 7 == 1) return SmallField(x); std::abort(); }
 };
+struct LvalueField {
+  int value;
+  LvalueField(int x = 0) : value(x % 7) {}
+  LvalueField operator*(LvalueField other) const { return value * other.value; }
+  LvalueField operator*(int x) const & { return value * x; }
+  LvalueField operator*(int) && = delete;
+  LvalueField inv() const { return SmallField(value).inv().value; }
+};
 struct AddOnly {
   int value = 0;
   AddOnly& operator+=(const AddOnly& other) { value += other.value; return *this; }
@@ -25,6 +33,13 @@ void check(bool valid, const std::string& input, const std::string& expected, co
 void combinations() {
   blueberry::Combinations<SmallField> small(6);
   assert(small.C(5,2).value == 3 && small.P(5,2).value == 6 && small.fact(0).value == 1);
+  for (int limit = 0; limit <= 6; ++limit) {
+    blueberry::Combinations<LvalueField> legacy(limit);
+    for (int n = 0; n <= limit; ++n) for (int k = 0; k <= n; ++k) {
+      assert(legacy.C(n,k).value == small.C(n,k).value);
+      assert(legacy.P(n,k).value == small.P(n,k).value);
+    }
+  }
   using M = atcoder::dynamic_modint<17>;
   for (int prime : {2, 3, 5, 7, 31, 101}) {
     M::set_mod(prime);
@@ -46,6 +61,19 @@ void combinations() {
       assert(comb.fact(n) * comb.inv_fact(n) == 1);
     }
     assert(comb.C(-1, 0) == 0 && comb.P(-1, 0) == 0);
+  }
+  M::set_mod(998244353);
+  for (int limit : {0,1,2,3,4,5,31,32,33,63,64,65,46341,65536,65537}) {
+    blueberry::Combinations<M> table(limit);
+    M f = 1;
+    for (int n = 0; n <= limit; ++n) {
+      if (n) f *= n;
+      assert(table.fact(n) == f && table.inv_fact(n) * f == 1);
+      if (n >= 2) {
+        assert(table.C(n,2) * 2 == M(n) * (n-1));
+        assert(table.P(n,2) == M(n) * (n-1));
+      }
+    }
   }
   blueberry::Combinations<atcoder::modint998244353> a(5);
   blueberry::Combinations<atcoder::modint1000000007> b(5);
