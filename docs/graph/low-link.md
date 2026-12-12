@@ -34,7 +34,7 @@ Nを頂点数、Mを辺数とすると、構築時間・構築時メモリ・保
 - 頂点は`[0,N)`、辺IDは入力vectorの添字`[0,M)`です。`0 <= N <= INT_MAX`、`M <= INT_MAX`とし、N=0では辺も空にしてください。
 - 自己ループは橋ではありません。同じ両端を結ぶ複数の辺も互いに迂回できるため橋ではありません。
 - グラフは構築後に変更できません。入力vectorへの参照は保持せず、構築後に入力を破棄・変更できます。不正な添字・サイズは前提違反です。
-- DFSと成分探索は反復処理で、長いパスでも再帰スタックを消費しません。ACLの有向グラフ用SCCとは異なる機能です。
+- DFSの帰りがけに二辺連結成分も取り出します。長いパスでも再帰スタックを消費しません。ACLの有向グラフ用SCCとは異なる機能です。
 
 ## 操作の補足 {#操作の補足}
 
@@ -203,7 +203,8 @@ auto components = graph.groups();
 [ei1333 LowLink](https://github.com/ei1333/library/blob/master/graph/others/low-link.hpp) の
 DFS lowlinkと多重辺の扱い、[KACTL BiconnectedComponents](https://github.com/kth-competitive-programming/kactl/blob/main/content/graph/BiconnectedComponents.h)
 の辺IDによる親辺識別を比較し、標準的なlowlinkの漸化式から独立に実装しました。コードの転用はしていません。
-本実装は再帰・グラフ継承を使わず、入力順IDを持つ反復DFSと、橋を除いた反復探索を採用しています。
+本実装は入力順IDを持つ反復DFSを採用しています。自己ループを隣接配列から除いても入力辺IDは変えません。隣接配列の長さは2M以下なので、オフセットはunsignedで表せます。
+橋の子の探索を終えたとき、その子以降に発見した未確定の頂点は一つの二辺連結成分です。DFSの根では残りの頂点をまとめます。最後に頂点番号順の走査で成分IDを割り当てます。
 ACLのSCCやDSUを再実装するものではありません。
 
 公式問題は [Two Edge Connected Components](https://judge.yosupo.jp/problem/two_edge_connected_components)。
