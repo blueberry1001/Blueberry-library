@@ -1,0 +1,33 @@
+import csv
+import runpy
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+driver = Path(__file__).resolve().parents[1] / "perf_20261212_ds/official.py.txt"
+execute = runpy.run_path(str(driver))["execute"]
+cases = ["max_random_00", "xy_concentrate_00", "many_points_00", "many_queries_00", "power_of_2_00"]
+
+
+def run(compiler, base, problems, runs, tmp):
+    src = Path("verify/data-structure/weighted-wavelet-matrix.test.cpp")
+    for name, root in [("base", base), ("head", ".")]:
+        subprocess.run([compiler, "-std=gnu++20", "-O2", "-DNDEBUG", "-I", root,
+                        src, "-o", tmp / name], check=True)
+    p = problems / "data_structure/point_add_rectangle_sum"
+    out = csv.writer(sys.stdout, lineterminator="\n")
+    out.writerow(["driver", "case", "version", "run", "wall_ms", "cpu_ms", "rss_kib"])
+    for case in cases:
+        for i in range(runs + 1):
+            for name in (["head", "base"] if i % 2 else ["base", "head"]):
+                values = execute(tmp / name, p / "in" / (case + ".in"),
+                                 tmp / "result", p / "out" / (case + ".out"))
+                if i:
+                    out.writerow(["weighted-wavelet-matrix", case, name, i, *values])
+                    sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as work:
+        run(sys.argv[1], sys.argv[2], Path(sys.argv[3]), int(sys.argv[4]), Path(work))
