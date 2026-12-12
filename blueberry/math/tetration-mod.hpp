@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bit>
 #include <cassert>
 #include <cstdint>
 #include <numeric>
@@ -9,7 +10,6 @@
 namespace blueberry {
 namespace tetration_mod_detail {
 
-// The exponent needed to kill every non-coprime prime power is at most 31.
 inline std::uint32_t capped_tower(std::uint64_t base, std::uint64_t height) {
   if (height == 0) return 1;
   if (base == 0) return static_cast<std::uint32_t>((height & 1) == 0);
@@ -39,6 +39,17 @@ inline std::uint32_t pow_mod(std::uint64_t base, std::uint64_t exponent,
 
 inline std::uint32_t totient(std::uint32_t n) {
   std::uint32_t result = n;
+  if (!(n & 1)) {
+    result /= 2;
+    n >>= std::countr_zero(n);
+  }
+  const std::uint32_t limit = n >= (1U << 24) ? 32 : 256;
+  for (std::uint32_t p = 3; p < limit; p += 2) {
+    if (p * p > n) return n == 1 ? result : result - result / n;
+    if (n % p) continue;
+    result -= result / p;
+    do n /= p; while (!(n % p));
+  }
   std::uint64_t previous = 0;
   for (auto p : factorize(n)) {
     if (p != previous) result -= result / static_cast<std::uint32_t>(p);
@@ -47,9 +58,8 @@ inline std::uint32_t totient(std::uint32_t n) {
   return result;
 }
 
-}  // namespace tetration_mod_detail
+}
 
-// Returns base^^height modulo mod, with base^^0 = 1 and 0^0 = 1.
 inline std::uint32_t tetration_mod(std::uint64_t base, std::uint64_t height,
                                   std::uint32_t mod) {
   assert(mod >= 1);
@@ -61,8 +71,12 @@ inline std::uint32_t tetration_mod(std::uint64_t base, std::uint64_t height,
   const auto small = tetration_mod_detail::capped_tower(base, height - 1);
   if (small < 32) return tetration_mod_detail::pow_mod(base, small, mod);
 
-  // After `threshold` powers, the factors shared by base and mod vanish.
-  // The remaining modulus is coprime to base, so only its totient is needed.
+  if (std::has_single_bit(mod)) {
+    if (!(base & 1)) return 0;
+    const auto period = mod >= 8 ? mod / 4 : mod / 2;
+    return tetration_mod_detail::pow_mod(base, tetration_mod(base, height - 1, period), mod);
+  }
+
   std::uint32_t coprime_mod = mod, threshold = 0;
   for (auto g = std::gcd(coprime_mod, static_cast<std::uint32_t>(base % mod));
        g != 1; g = std::gcd(coprime_mod, g)) {
@@ -77,4 +91,4 @@ inline std::uint32_t tetration_mod(std::uint64_t base, std::uint64_t height,
   return tetration_mod_detail::pow_mod(base, exponent, mod);
 }
 
-}  // namespace blueberry
+}

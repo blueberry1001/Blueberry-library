@@ -83,5 +83,16 @@ int main(int argc, char** argv) {
                        : static_cast<u32>(random() % 4294967295ULL + 1);
     check(a, h, m, reference(a, h, m));
   }
+  for (u32 k = 1; k <= 31; ++k) {
+    const u32 m = 1U << k;
+    for (u64 h : {3ULL, 4ULL, 5ULL, 6ULL, 31ULL, ~0ULL}) {
+      const u64 a = random() | 1;
+      check(a, h, m, reference(a, h, m));
+      if (h >= 5) check(2, h, m, 0);
+    }
+  }
+  for (u32 m : {31U * 31, 37U * 37, 251U * 251, 257U * 257, (1U << 24) - 1, 1U << 24,
+                (1U << 24) + 1, 65521U * 65519, 4294967291U, 4294967295U})
+    for (u64 a = 2; a <= 15; ++a) check(a, 3, m, reference(a, 3, m));
   std::cout << "tetration_mod seed=" << seed << " passed\n";
 }
