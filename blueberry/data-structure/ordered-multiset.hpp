@@ -10,8 +10,6 @@
 
 namespace blueberry {
 
-// Sorted occurrences with stable order inside comparator-equivalent classes.
-// Aggregates follow in-order traversal; op need not be commutative.
 template <class T, auto op, auto e, class Compare = std::less<T>>
 class OrderedMultiset {
  public:
@@ -41,19 +39,17 @@ class OrderedMultiset {
     assert(size() < std::numeric_limits<int>::max());
     root_ = insert_node(root_, value);
   }
-  bool erase(const T& value) {
-    const int position = rank(value);
-    const auto found = kth(position);
-    if (!found || compare_(value, *found) || compare_(*found, value)) return false;
-    erase_kth(position); return true;
-  }
+  bool erase(const T& value) { return erase_first(root_, value); }
   void erase_kth(int position) {
     assert(0 <= position && position < size());
     root_ = erase_node(root_, position);
   }
   int rank(const T& value) const { return rank_bound(value, false); }
   int count(const T& value) const { return rank_bound(value, true) - rank(value); }
-  bool contains(const T& value) const { return count(value) != 0; }
+  bool contains(const T& value) const {
+    const int v = bound_node(value, false, false);
+    return v != -1 && !compare_(value, nodes_[v].value);
+  }
   std::optional<T> kth(int position) const {
     if (position < 0 || position >= size()) return std::nullopt;
     int v = root_;
@@ -64,9 +60,9 @@ class OrderedMultiset {
       else { position -= left + 1; v = nodes_[v].right; }
     }
   }
-  std::optional<T> lower_bound(const T& value) const { return kth(rank(value)); }
-  std::optional<T> upper_bound(const T& value) const { return kth(rank_bound(value, true)); }
-  std::optional<T> floor(const T& value) const { return kth(rank_bound(value, true) - 1); }
+  std::optional<T> lower_bound(const T& value) const { return bound(value, false, false); }
+  std::optional<T> upper_bound(const T& value) const { return bound(value, true, false); }
+  std::optional<T> floor(const T& value) const { return bound(value, true, true); }
   T prod(int l, int r) const {
     assert(0 <= l && l <= r && r <= size());
     return prod_node(root_, l, r);
@@ -109,10 +105,9 @@ class OrderedMultiset {
   int insert_node(int v, const T& value) {
     if (v == -1) return allocate(value);
     const bool left = compare_(value, nodes_[v].value);
-    // Save indices, not references: recursive allocation may move the pool.
     const int child = insert_node(left ? nodes_[v].left : nodes_[v].right, value);
     if (left) nodes_[v].left = child; else nodes_[v].right = child;
-    if (nodes_[child].priority < nodes_[v].priority) v = rotate(v, left);
+    if (nodes_[child].priority < nodes_[v].priority) return rotate(v, left);
     pull(v); return v;
   }
   int merge(int a, int b) {
@@ -123,15 +118,41 @@ class OrderedMultiset {
     }
     nodes_[b].left = merge(a, nodes_[b].left); pull(b); return b;
   }
+  int erase_root(int v) {
+    const int result = merge(nodes_[v].left, nodes_[v].right);
+    nodes_[v] = Node(e(), 0); free_.push_back(v); return result;
+  }
+  bool erase_first(int& v, const T& value) {
+    if (v == -1) return false;
+    const T& key = nodes_[v].value;
+    if (compare_(key, value)) {
+      if (!erase_first(nodes_[v].right, value)) return false;
+    } else if (!erase_first(nodes_[v].left, value)) {
+      if (compare_(value, key)) return false;
+      v = erase_root(v); return true;
+    }
+    pull(v); return true;
+  }
   int erase_node(int v, int position) {
     const int left = count_node(nodes_[v].left);
     if (position < left) nodes_[v].left = erase_node(nodes_[v].left, position);
     else if (position > left) nodes_[v].right = erase_node(nodes_[v].right, position - left - 1);
-    else {
-      const int result = merge(nodes_[v].left, nodes_[v].right);
-      nodes_[v] = Node(e(), 0); free_.push_back(v); return result;
-    }
+    else return erase_root(v);
     pull(v); return v;
+  }
+  int bound_node(const T& value, bool upper, bool floor) const {
+    int answer = -1, v = root_;
+    while (v != -1) {
+      const bool before = upper ? !compare_(value, nodes_[v].value) : compare_(nodes_[v].value, value);
+      if (before == floor) answer = v;
+      v = before ? nodes_[v].right : nodes_[v].left;
+    }
+    return answer;
+  }
+  std::optional<T> bound(const T& value, bool upper, bool floor) const {
+    const int v = bound_node(value, upper, floor);
+    if (v == -1) return std::nullopt;
+    return nodes_[v].value;
   }
   int rank_bound(const T& value, bool upper) const {
     int answer = 0, v = root_;
@@ -143,12 +164,15 @@ class OrderedMultiset {
     return answer;
   }
   T prod_node(int v, int l, int r) const {
-    if (v == -1 || r <= 0 || l >= count_node(v) || l >= r) return e();
-    if (l <= 0 && count_node(v) <= r) return nodes_[v].aggregate;
+    if (l == r) return e();
+    if (l == 0 && r == count_node(v)) return nodes_[v].aggregate;
     const int left = count_node(nodes_[v].left);
-    T result = prod_node(nodes_[v].left, l, r);
-    if (l <= left && left < r) result = op(result, nodes_[v].value);
-    return op(result, prod_node(nodes_[v].right, l - left - 1, r - left - 1));
+    if (r <= left) return prod_node(nodes_[v].left, l, r);
+    if (l > left) return prod_node(nodes_[v].right, l - left - 1, r - left - 1);
+    T result = l < left ? prod_node(nodes_[v].left, l, left) : nodes_[v].value;
+    if (l < left) result = op(result, nodes_[v].value);
+    if (left + 1 < r) return op(result, prod_node(nodes_[v].right, 0, r - left - 1));
+    return std::move_if_noexcept(result);
   }
   Compare compare_;
   std::vector<Node> nodes_;
@@ -157,4 +181,4 @@ class OrderedMultiset {
   std::uint64_t state_;
 };
 
-}  // namespace blueberry
+}
