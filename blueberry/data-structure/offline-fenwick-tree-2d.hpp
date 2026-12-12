@@ -17,15 +17,14 @@ class OfflineFenwickTree2D {
     points_.erase(std::unique(points_.begin(), points_.end()), points_.end());
     if (points_.capacity() != points_.size())
       std::vector<std::pair<Coord, Coord>>(points_).swap(points_);
-    ys_.emplace_back();
-    for (const auto& [x, y] : points_) {
-      if (xs_.empty() || xs_.back() != x) {
-        xs_.push_back(x);
-        ys_.emplace_back();
-      }
-      ys_.back().push_back(y);
-    }
+    for (const auto& [x, y] : points_)
+      if (xs_.empty() || xs_.back() != x) xs_.push_back(x);
     const int n = static_cast<int>(xs_.size());
+    ys_.resize(n + 1);
+    auto point = points_.begin();
+    for (int i = 1; i <= n; ++i)
+      for (; point != points_.end() && point->first == xs_[i - 1]; ++point)
+        ys_[i].push_back(point->second);
     for (int step = 1; step <= n / 2; step *= 2) {
       for (int i = 2 * step; i <= n; i += 2 * step) {
         const auto& left = ys_[i - step];
