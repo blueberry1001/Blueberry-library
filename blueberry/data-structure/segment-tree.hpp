@@ -1,20 +1,15 @@
 #pragma once
 
-#include <cassert>
+#include <bit>
 #include <utility>
 #include <vector>
 
 namespace blueberry {
-
-/**
- * @brief Segment Tree
- */
 template <class S, class Op>
 class SegmentTree {
  public:
   SegmentTree(int n, Op op, S identity)
       : n_(n), op_(std::move(op)), identity_(std::move(identity)) {
-    assert(n >= 0);
     initialize();
   }
 
@@ -28,34 +23,30 @@ class SegmentTree {
   }
 
   void set(int index, const S& value) {
-    assert(0 <= index && index < n_);
     int node = index + size_;
     data_[node] = value;
     while ((node >>= 1) > 0) update(node);
   }
 
   const S& get(int index) const {
-    assert(0 <= index && index < n_);
     return data_[index + size_];
   }
 
   S product(int left, int right) const {
-    assert(0 <= left && left <= right && right <= n_);
     S left_result = identity_;
     S right_result = identity_;
-    for (left += size_, right += size_; left < right; left >>= 1, right >>= 1) {
-      if (left & 1) left_result = op_(left_result, data_[left++]);
-      if (right & 1) right_result = op_(data_[--right], right_result);
-    }
+    unsigned l = size_ + left, r = size_ + right;
+    for (; (l & -l) <= r - l; l += l & -l)
+      left_result = op_(left_result, data_[l >> std::countr_zero(l)]);
+    for (; l < r; r &= r - 1)
+      right_result = op_(data_[(r >> std::countr_zero(r)) - 1], right_result);
     return op_(left_result, right_result);
   }
 
-  // ACL-style short spelling.  Keep `product` for existing submissions.
   S prod(int left, int right) const { return product(left, right); }
 
   const S& all_product() const { return data_[1]; }
 
-  // ACL-style short spelling.  Keep `all_product` for existing submissions.
   const S& all_prod() const { return all_product(); }
 
   int size() const { return n_; }
@@ -76,4 +67,4 @@ class SegmentTree {
   std::vector<S> data_;
 };
 
-}  // namespace blueberry
+}
