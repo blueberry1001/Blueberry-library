@@ -1,5 +1,4 @@
 #include <algorithm>
-#include <cassert>
 #include <cstdlib>
 #include <numeric>
 #include <random>
@@ -10,6 +9,8 @@
 #include "blueberry/graph/heavy-light-decomposition.hpp"
 #include "blueberry/graph/linear-lca.hpp"
 #include "blueberry/graph/rerooting.hpp"
+
+void require(bool ok) { if (!ok) std::abort(); }
 
 struct State {
   std::string s;
@@ -28,16 +29,16 @@ void check_rerooting() {
           return State{std::string{char('a' + id), char('A' + from), char('A' + to)} + x.s};
         });
   };
-  assert(solve(0, {}).empty() && calls == 0);
-  assert(solve(1, {})[0].s == "0");
+  require(solve(0, {}).empty() && calls == 0);
+  require(solve(1, {})[0].s == "0");
   const Edges edges{{2, 1}, {0, 1}, {1, 3}};
   const auto dp = solve(4, edges);
-  assert(dp.size() == 4 && dp[0].s == "0bBA1aCB2cDB3" && dp[1].s == "1aCB2bAB0cDB3");
-  assert(dp[2].s == "2aBC1bAB0cDB3" && dp[3].s == "3cBD1aCB2bAB0");
+  require(dp.size() == 4 && dp[0].s == "0bBA1aCB2cDB3" && dp[1].s == "1aCB2bAB0cDB3");
+  require(dp[2].s == "2aBC1bAB0cDB3" && dp[3].s == "3cBD1aCB2bAB0");
   auto ok = blueberry::rerooting(4, edges, true, [](bool a, bool b) { return a && b; },
       [](bool x, int) { return x; },
       [](bool x, int id, int from, int) { return x && (id != 0 || from == 1); });
-  assert(ok == std::vector<bool>({false, false, true, false}));
+  require(ok == std::vector<bool>({false, false, true, false}));
 }
 
 struct Affine { int a, b; };
@@ -49,15 +50,15 @@ Affine id() { return {1, 0}; }
 
 void check_tour() {
   blueberry::EulerTourTree<int, sum, zero, Affine, apply, compose, id> t({1, 2, 3, 4, 5});
-  assert(t.link(1, 0) && t.link(1, 2) && t.link(3, 1) && t.link(4, 3));
+  require(t.link(1, 0) && t.link(1, 2) && t.link(3, 1) && t.link(4, 3));
   t.apply(1, 0, {2, 1});
   t.apply(1, 2, {-1, 2});
   t.apply(3, 1, {3, -1});
   auto copy = t;
-  assert(t.cut(1, 3) && t.link(4, 0));
-  assert(t.prod(0, 4) == 5 && t.prod(4, 0) == -50);
-  assert(t.prod(3, 4) == -22 && t.prod(4, 3) == -23);
-  assert(copy.prod(1, 0) == -46 && copy.prod(0, 1) == 1);
+  require(t.cut(1, 3) && t.link(4, 0));
+  require(t.prod(0, 4) == 5 && t.prod(4, 0) == -50);
+  require(t.prod(3, 4) == -22 && t.prod(4, 3) == -23);
+  require(copy.prod(1, 0) == -46 && copy.prod(0, 1) == 1);
 }
 
 int main(int argc, char** argv) {
@@ -65,7 +66,7 @@ int main(int argc, char** argv) {
   check_tour();
   blueberry::HLD tied({{}, {0, 4}, {5, 1, 3}, {7, 8}, {}, {6, 9}, {}, {}, {}, {}}, 2);
   const int order[]{2, 5, 6, 9, 3, 7, 8, 1, 0, 4};
-  for (int i = 0; i < 10; ++i) assert(tied.vertex_at(i) == order[i]);
+  for (int i = 0; i < 10; ++i) require(tied.vertex_at(i) == order[i]);
   std::mt19937 rng(argc > 1 ? std::strtoul(argv[1], nullptr, 10) : 20261212);
   for (int n : {1, 2, 7, 16, 33, 65, 127}) {
     std::vector<int> label(n), parent(n), depth(n);
@@ -87,8 +88,8 @@ int main(int argc, char** argv) {
       while (depth[a] > depth[b]) a = parent[a];
       while (depth[b] > depth[a]) b = parent[b];
       while (a != b) a = parent[a], b = parent[b];
-      assert(lca.lca(u, v) == a && hld.lca(u, v) == a);
-      assert(hld.jump(u, v, depth[u] - depth[a]) == a);
+      require(lca.lca(u, v) == a && hld.lca(u, v) == a);
+      require(hld.jump(u, v, depth[u] - depth[a]) == a);
     }
   }
 }
