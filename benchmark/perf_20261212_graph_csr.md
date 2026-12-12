@@ -165,3 +165,58 @@ clang++ -std=gnu++23 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=a
 "$d/san"
 make verify VERIFY_REPEATS=3 VERIFY_PATHS="--output $d/verify verify/graph/shortest-path-csr.test.cpp verify/graph/shortest-path.test.cpp verify/graph/shortest-path-single.test.cpp verify/utility/all-headers.test.cpp"
 ```
+
+## 活用例　完全有向グラフを圧縮する
+
+[ABC232 G](https://atcoder.jp/contests/abc232/tasks/abc232_g?lang=ja) では、異なる頂点 i, j の間の移動費が `(A[i]+B[j]) % M` で決まる。N が 20 万なら全辺の列挙は約 400 億本になる。[解答例](perf_20261212_graph_csr_abc232g.cpp) は 2N 頂点と 3N 辺だけを作り、`dijkstra_path` で頂点 1 から N への距離を求める。
+
+1. `(B[j], j)` 順に補助頂点を並べ、隣へ B の差の重みで進めるようにする。末尾から先頭に戻る差には M を加える。各補助頂点から対応する元の頂点 j へ重み 0 の辺を張る。
+2. 元の頂点 i からは `B[j] ≥ M − A[i]` の最初の補助頂点へ、そのような頂点がなければ先頭へ、重み `(A[i]+B[j]) % M` の辺を張る。
+3. 入った位置から一周せずに j で降りると、途中の B の差の和と入口の重みの合計が元の費用になる。同じ B が複数あればその先頭から入る。一周余分に回るたび M が加わり、自分自身へ戻る移動も非負なので、元の頂点間の最短距離は変わらない。
+
+B の整列と二分探索を含め全体で O(N log N) 時間、O(N) 領域。`0 ≤ A[i], B[j] < M ≤ 10⁹` の下で始点から各頂点までの最短距離は M 未満、辺の重みは最大 M。和は 32 ビット符号付き整数に収まる。
+公開 2 例と、64 ビット距離で完全グラフを直接走査する実装との比較 14,059 入力・44,953 始点で検査した。N=2,3 で M=2..4、N=4 で M=2..3 を全列挙し、別に 2,000 件を乱択した。AtCoder への提出はしていない。
+
+### 圧縮後の表現を変えた比較
+
+[測定スクリプト](perf_20261212_graph_csr_abc232g.py) ・ [生データ](results/perf_20261212_graph_csr_abc232g.csv)
+
+論理 CPU 2、各方式を別プロセスで 1 回予備実行後に 12 試行。版と方式の組合せ順を循環させ、後半は逆順にした。small は N=1024、他は N=200000。ties は M=17、他は M=10⁹。ordered は全ての A が 0、B は 0 から 5000 刻みの昇順。他は `mt19937(20261212)` の値を M で割った余りを使う。各条件で全実行の距離・復元経路の長さとハッシュが一致した。
+表はスレッド CPU 時間の中央値（ms）で、角括弧は第 1・第 3 四分位。全体には B の整列、辺生成、グラフ構築、経路復元とグラフの破棄を含み、入力生成・I/O を除いた。
+リストは同じ 3N 本の辺列を使い、直接追加は生成と同時に隣接リストに格納する。いずれも新版の `WeightedGraph` を使い、補助頂点には 2 辺分を事前確保する。
+
+| コンパイラ | 入力 | CSR 構築 基準 → 新版 | 全体 CSR 基準 | 全体 CSR 新版 | 全体 リスト | 全体 直接追加 |
+|---|---|---:|---:|---:|---:|---:|
+| gcc | small | 0.0338 → 0.0236 | 0.2401 [0.2270, 0.2974] | 0.2280 [0.2268, 0.2568] | 0.3532 | 0.3157 |
+| gcc | random | 6.45 → 5.13 | 104.47 [102.81, 106.42] | 104.67 [102.57, 109.21] | 134.80 | 134.32 |
+| gcc | ordered | 6.33 → 4.91 | 32.56 [31.44, 37.10] | 31.67 [29.57, 32.06] | 54.84 | 45.67 |
+| gcc | ties | 6.60 → 5.16 | 55.42 [52.24, 57.56] | 54.89 [52.81, 56.64] | 91.83 | 85.29 |
+| clang | small | 0.0336 → 0.0250 | 0.2626 [0.2436, 0.2832] | 0.2475 [0.2276, 0.2856] | 0.3664 | 0.3218 |
+| clang | random | 6.59 → 5.06 | 106.33 [103.11, 114.15] | 105.36 [104.66, 107.30] | 133.27 | 131.22 |
+| clang | ordered | 6.23 → 4.91 | 29.64 [29.45, 31.40] | 30.30 [29.49, 30.96] | 50.41 | 45.78 |
+| clang | ties | 6.14 → 5.08 | 52.65 [51.68, 53.55] | 53.70 [51.99, 56.45] | 80.20 | 77.91 |
+
+大きな乱択入力では CSR 構築時の短縮を確認した。全体では整列・二分探索・探索の比率が大きく、新旧の合計時間は近い。CSR と隣接リストの差には表現自体の違いも含まれる。small は探索単体で GCC 46.9 → 56.1 µs、Clang 51.8 → 59.8 µs と遅くなった。探索処理に変更はなく、この差の原因は未特定。
+
+再現には以下をルートで実行する。既定の実行ファイルは問題の標準入出力に対応する。
+
+```bash
+set -eu
+f=benchmark/perf_20261212_graph_csr_abc232g
+d=$(mktemp -d)
+mkdir -p "$d/base"
+git archive 44daf967395dba1632ad1a25769c32746b4992ac blueberry/graph | tar -xC "$d/base"
+for c in g++ clang++; do
+  for v in base head; do
+    inc="$d/base"
+    if [[ $v == head ]]; then inc=.; fi
+    flags=(-I"$inc" -std=gnu++20 -O2 -Wall -Wextra -Werror)
+    "$c" "${flags[@]}" -DNDEBUG "$f.cpp" -o "$d/solution-$c-$v"
+    "$c" "${flags[@]}" -DABC232_G_CHECK "$f.cpp" -o "$d/check-$c-$v"
+    "$d/check-$c-$v"
+    "$c" "${flags[@]}" -DNDEBUG -DABC232_G_BENCH "$f.cpp" -o "$d/bench-$c-$v"
+  done
+done
+taskset -c 2 python3 "$f.py" "$d/bench-g++-base" "$d/bench-g++-head" "$d/bench-clang++-base" "$d/bench-clang++-head" > "$d/raw.csv"
+python3 "$f.py" "$d/raw.csv" > "$d/summary.csv"
+```

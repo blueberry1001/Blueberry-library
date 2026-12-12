@@ -406,6 +406,12 @@ CSR版はグラフ型を推論して呼び出し、`Cost`を明示しません�
 
 </details>
 
+## 応用　完全グラフの辺を減らす
+
+[ABC232 G](https://atcoder.jp/contests/abc232/tasks/abc232_g) のように移動費が `(A[i] + B[j]) % M` で決まるとき、B の昇順に補助頂点を並べます。隣へは B の差、末尾から先頭へは差に M を加えた重みで進み、対応する元の頂点へは重み 0 で降ります。
+
+各 i からは `B[j] >= M - A[i]` を満たす最初の補助頂点へ、なければ先頭へ、元の移動費で入ります。そこから一周する前に任意の j で降りると、途中の差の和で元の移動費が再現できます。これで 2N 頂点・3N 辺になり、`WeightedCsrGraph` を構築して `dijkstra_path` で解けます。[実装例](https://github.com/blueberry1001/Blueberry-library/blob/main/benchmark/perf_20261212_graph_csr_abc232g.cpp) は標準入力から読み、最短距離を出力します。
+
 ## 検証
 
 `shortest_path` の公式ケースに加え、`tests/random/dijkstra.cpp` でFloyd–Warshallとの比較、
