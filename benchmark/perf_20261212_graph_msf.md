@@ -160,13 +160,13 @@ for c in g++ clang++; do
     "$d/heap" > "$d/$c-$v-heap.csv"
     "$c" "${flags[@]}" -I"$inc" "${f}_abc040d.cpp" -o "$d/solve"
     python3 "${f}_abc040d_check.py" "$d/solve"
-    "$c" "${flags[@]}" -I"$inc" "${f}_threshold.cpp" -o "$d/$v"
+    "$c" "${flags[@]}" -I"$inc" "${f}_threshold.cpp" -o "$d/threshold-$v"
   done
   for offset in 0 4 8 12; do
     order=(base head)
     if [[ $offset == 4 || $offset == 12 ]]; then order=(head base); fi
     for v in "${order[@]}"; do
-      taskset -c 0 "$d/$v" 4 "$offset" > "$d/$c-$v-$offset.csv"
+      taskset -c 0 "$d/threshold-$v" 4 "$offset" > "$d/$c-$v-$offset.csv"
     done
   done
 done
