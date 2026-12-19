@@ -454,6 +454,7 @@
 - 専用ドライバ: [verify/graph/centroid-decomposition-thirds.test.cpp](../verify/graph/centroid-decomposition-thirds.test.cpp) / [問題](https://judge.yosupo.jp/problem/frequency_table_of_tree_distance)
 - 間接利用: [verify/graph/contour-add.test.cpp](../verify/graph/contour-add.test.cpp) / [問題](https://judge.yosupo.jp/problem/vertex_get_range_contour_add_on_tree)
 - 間接利用: [verify/graph/contour-query.test.cpp](../verify/graph/contour-query.test.cpp) / [問題](https://judge.yosupo.jp/problem/vertex_add_range_contour_sum_on_tree)
+- 関連ローカルテスト: [tests/random/centroid-decomposition.cpp](../tests/random/centroid-decomposition.cpp)
 - 関連ローカルテスト: [tests/random/static-tree-expansion.cpp](../tests/random/static-tree-expansion.cpp)
 
 ## Clique Enumeration
