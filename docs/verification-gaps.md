@@ -445,6 +445,7 @@
 [blueberry/graph/cartesian-tree.hpp](../blueberry/graph/cartesian-tree.hpp) — **専用verifyドライバあり**
 
 - 専用ドライバ: [verify/graph/cartesian-tree.test.cpp](../verify/graph/cartesian-tree.test.cpp) / [問題](https://judge.yosupo.jp/problem/cartesian_tree)
+- 関連ローカルテスト: [tests/random/cartesian-tree.cpp](../tests/random/cartesian-tree.cpp)
 - 関連ローカルテスト: [tests/random/sequence-batch-two.cpp](../tests/random/sequence-batch-two.cpp)
 
 ## Centroid Decomposition
