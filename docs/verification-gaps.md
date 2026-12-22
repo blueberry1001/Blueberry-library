@@ -320,6 +320,7 @@
 
 - 専用ドライバ: [verify/data-structure/persistent-unionfind.test.cpp](../verify/data-structure/persistent-unionfind.test.cpp) / [問題](https://judge.yosupo.jp/problem/persistent_unionfind)
 - 関連ローカルテスト: [tests/data_structure_random_test.cpp](../tests/data_structure_random_test.cpp)
+- 関連ローカルテスト: [tests/random/rollback-union-find.cpp](../tests/random/rollback-union-find.cpp)
 
 ## Segment Tree Beats
 
