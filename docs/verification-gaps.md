@@ -298,6 +298,7 @@
 
 - 専用ドライバ: [verify/data-structure/range-parallel-unionfind.test.cpp](../verify/data-structure/range-parallel-unionfind.test.cpp) / [問題](https://judge.yosupo.jp/problem/range_parallel_unionfind)
 - 関連ローカルテスト: [tests/random/persistence-and-range-union.cpp](../tests/random/persistence-and-range-union.cpp)
+- 関連ローカルテスト: [tests/random/range-parallel-union-find.cpp](../tests/random/range-parallel-union-find.cpp)
 
 ## Range Sort Range Product
 
