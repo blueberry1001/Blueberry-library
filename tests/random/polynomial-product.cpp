@@ -61,9 +61,34 @@ void random_cases(std::mt19937_64& rng, std::uint64_t seed) {
   }
 }
 
+template<class Mint>
+void transform_cases(std::uint64_t seed) {
+  std::mt19937_64 rng(seed);
+  int trial = 4000;
+  for (auto degrees : {std::vector<int>{1, 1}, {59, 69}, {60, 68}, {63, 64}, {64, 64},
+                       {64, 65}, {68, 60}, {64, 1, 10, 10, 10, 11, 11, 11}}) {
+    std::vector<std::vector<Mint>> f;
+    for (int d : degrees) {
+      auto& a = f.emplace_back(d + 1);
+      for (auto& x : a) x = rng() % Mint::mod();
+      a.front() = a.back() = 1;
+    }
+    f.back().back() = -1;
+    check(f, seed, trial++);
+    f.front().back() = 0;
+    check(f, seed, trial++);
+  }
+  std::vector<std::vector<Mint>> linear(128, std::vector<Mint>{1, -1});
+  check(linear, seed, trial++);
+  linear.resize(256, std::vector<Mint>{2});
+  check(linear, seed, trial);
+}
+
 int main(int argc, char** argv) {
   const std::uint64_t seed = argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 20261117;
   std::mt19937_64 rng(seed);
+  transform_cases<atcoder::modint998244353>(seed);
+  transform_cases<atcoder::static_modint<257>>(seed);
   random_cases<atcoder::modint998244353>(rng, seed);
   random_cases<atcoder::static_modint<167772161>>(rng, seed);
   for (int trial = 0; trial < 1000; ++trial) {

@@ -1,10 +1,12 @@
 #pragma once
 
 #include <algorithm>
+#include <bit>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -14,17 +16,26 @@ namespace blueberry {
 
 namespace fps_detail {
 
-// ACL's butterfly is the same radix-4 NTT used by atcoder::convolution.  The
-// extra wrapper lets Newton iterations reuse one transformed operand.
 template <class Mint>
 inline void ntt(std::vector<Mint>& a) {
-  atcoder::internal::butterfly(a);
+  if constexpr ((Mint::mod() - 1) % 4 == 0) atcoder::internal::butterfly(a);
+  else if (a.size() == 2) {
+    const Mint x = a[0];
+    a[0] += a[1];
+    a[1] = x - a[1];
+  }
+}
+
+template <class Mint>
+inline void intt_raw(std::vector<Mint>& a) {
+  if constexpr ((Mint::mod() - 1) % 4 == 0) atcoder::internal::butterfly_inv(a);
+  else ntt(a);
 }
 
 template <class Mint>
 inline void intt(std::vector<Mint>& a) {
-  atcoder::internal::butterfly_inv(a);
-  const Mint inv_size = Mint(static_cast<int>(a.size())).inv();
+  intt_raw(a);
+  const Mint inv_size = -Mint((Mint::mod() - 1) / static_cast<int>(a.size()));
   for (Mint& value : a) value *= inv_size;
 }
 
@@ -33,18 +44,18 @@ std::optional<Mint> mod_sqrt(Mint value) {
   const std::int64_t mod = Mint::mod();
   if (value == Mint(0)) return Mint(0);
   if (mod == 2) return value;
-  if (value.pow((mod - 1) / 2) != Mint(1)) return std::nullopt;
-  if (mod % 4 == 3) return value.pow((mod + 1) / 4);
-
-  std::int64_t q = mod - 1;
-  int twos = 0;
-  while ((q & 1) == 0) q >>= 1, ++twos;
-
-  Mint non_residue = Mint(2);
-  while (non_residue.pow((mod - 1) / 2) == Mint(1)) ++non_residue;
-  Mint c = non_residue.pow(q);
-  Mint x = value.pow((q + 1) / 2);
-  Mint t = value.pow(q);
+  if (mod % 4 == 3) {
+    const Mint root = value.pow((mod + 1) / 4);
+    if (root * root != value) return std::nullopt;
+    return root;
+  }
+  const int twos = std::countr_zero(static_cast<unsigned>(mod - 1));
+  const auto q = (mod - 1) >> twos;
+  const Mint half = value.pow(q / 2);
+  Mint x = value * half, t = x * half, quartic = t;
+  for (int i = 2; i < twos; ++i) quartic *= quartic;
+  if (quartic != Mint(1) && quartic != Mint(-1)) return std::nullopt;
+  Mint c = Mint(atcoder::internal::primitive_root<Mint::mod()>).pow(q);
   int order = twos;
   while (t != Mint(1)) {
     int i = 1;
@@ -66,18 +77,8 @@ std::optional<Mint> mod_sqrt(Mint value) {
   return x.val() <= other.val() ? x : other;
 }
 
-}  // namespace fps_detail
+}
 
-/**
- * @brief NTT-friendly formal power series over an ACL static_modint.
- *
- * Coefficients are stored in increasing order.  Multiplication uses ACL's
- * convolution; inverse and exponential use ACL's internal radix-4 butterfly
- * so that the transformed approximation can be reused during Newton steps.
- * The modulus must be prime, and every requested degree must be smaller than
- * the modulus.  For NTT-based operations, the modulus must support the
- * required power-of-two transform (998244353 is the intended default).
- */
 template <class Mint>
 struct FormalPowerSeries : std::vector<Mint> {
   using Base = std::vector<Mint>;
@@ -129,7 +130,6 @@ struct FormalPowerSeries : std::vector<Mint> {
   }
 
   FPS& operator*=(const Mint& value) {
-    // The argument may refer to one of our coefficients (e.g. f *= f[0]).
     const Mint scalar = value;
     for (Mint& coefficient : *this) coefficient *= scalar;
     return *this;
@@ -287,7 +287,6 @@ struct FormalPowerSeries : std::vector<Mint> {
 
   Mint operator()(Mint x) const { return eval(x); }
 
-  // Multiply by (1 + coefficient * x^degree), keeping the current length.
   void multiply(int degree, Mint coefficient) {
     assert(degree >= 0);
     if (degree == 0) {
@@ -300,7 +299,6 @@ struct FormalPowerSeries : std::vector<Mint> {
     }
   }
 
-  // Divide by (1 + coefficient * x^degree), keeping the current length.
   void divide(int degree, Mint coefficient) {
     assert(degree >= 0);
     if (degree == 0) {
@@ -326,8 +324,6 @@ struct FormalPowerSeries : std::vector<Mint> {
     assert(this->size() < static_cast<std::size_t>(Mint::mod()));
     FPS result(this->size() + 1);
     if (this->empty()) return result;
-    // Build inverses in the output buffer, then replace them with coefficients.
-    // For prime mod and 1 < i < mod, inv(i) = -floor(mod/i) * inv(mod%i).
     result[1] = Mint(1);
     const int mod = Mint::mod();
     for (int i = 2; i <= static_cast<int>(this->size()); ++i)
@@ -337,185 +333,234 @@ struct FormalPowerSeries : std::vector<Mint> {
     return result;
   }
 
+ private:
+  static void inverse_step(FPS& error, const FPS& transformed, FPS& inverse, int next) {
+    const int m = static_cast<int>(error.size());
+    fps_detail::intt_raw(error);
+    std::fill_n(error.begin(), m / 2, Mint(0));
+    fps_detail::ntt(error);
+    for (int i = 0; i < m; ++i) error[i] *= transformed[i];
+    fps_detail::intt_raw(error);
+    const Mint scale = Mint((Mint::mod() - 1) / m), factor = -scale * scale;
+    for (int i = m / 2; i < next; ++i) inverse[i] = error[i] * factor;
+  }
+
+  static void extend_inverse(const FPS& source, FPS& inverse, FPS& transformed) {
+    const int m = static_cast<int>(transformed.size());
+    FPS error(m);
+    for (int i = 0; i < m; ++i) error[i] = source[i] * transformed[i];
+    inverse.resize(m);
+    inverse_step(error, transformed, inverse, m);
+    transformed.resize(2 * m);
+    std::copy_n(inverse.begin(), m, transformed.begin());
+    fps_detail::ntt(transformed);
+  }
+
+ public:
   FPS inv(int degree = -1) const {
-    assert(!this->empty() && (*this)[0] != Mint(0));
     if (degree < 0) degree = static_cast<int>(this->size());
     if (degree <= 0) return {};
-    assert(degree < Mint::mod());
-
     FPS result(degree);
     result[0] = (*this)[0].inv();
-    if (degree <= 64) {
-      for (int i = 1; i < degree; ++i) {
+    auto extend = [&](int first, int last) {
+      for (int i = first; i < last; ++i) {
         Mint value = 0;
-        for (int j = 1; j <= i && j < static_cast<int>(this->size()); ++j) {
-          value += (*this)[j] * result[i - j];
-        }
+        const int count = std::min<int>(i + 1, this->size());
+        for (int j = 1; j < count; ++j) value += (*this)[j] * result[i - j];
         result[i] = -value * result[0];
       }
-      return result;
-    }
-
-    for (int length = 1; length < degree; length <<= 1) {
-      const int transform_size = length << 1;
-      std::vector<Mint> source(transform_size, Mint(0));
-      std::vector<Mint> approximation(transform_size, Mint(0));
-      for (int i = 0; i < std::min<int>(this->size(), transform_size); ++i) source[i] = (*this)[i];
-      for (int i = 0; i < length; ++i) approximation[i] = result[i];
+    };
+    const int start = this->size() <= 16 ? degree : std::min(degree, 64);
+    extend(1, start);
+    for (int length = start; length < degree; length <<= 1) {
+      if (degree - length <= 16) {
+        extend(length, degree);
+        break;
+      }
+      const int size = length << 1, next = std::min(size, degree);
+      FPS source(size), approximation(size);
+      std::copy_n(this->begin(), std::min<int>(this->size(), next), source.begin());
+      std::copy_n(result.begin(), length, approximation.begin());
       fps_detail::ntt(source);
       fps_detail::ntt(approximation);
-      for (int i = 0; i < transform_size; ++i) source[i] *= approximation[i];
-      fps_detail::intt(source);
-      std::fill(source.begin(), source.begin() + length, Mint(0));
-      fps_detail::ntt(source);
-      for (int i = 0; i < transform_size; ++i) source[i] *= approximation[i];
-      fps_detail::intt(source);
-      for (int i = length; i < std::min(transform_size, degree); ++i) result[i] = -source[i];
+      for (int i = 0; i < size; ++i) source[i] *= approximation[i];
+      inverse_step(source, approximation, result, next);
     }
     return result;
   }
 
   FPS log(int degree = -1) const {
-    assert(!this->empty() && (*this)[0] == Mint(1));
     if (degree < 0) degree = static_cast<int>(this->size());
     if (degree <= 0) return {};
-    return (diff() * inv(degree)).pre(degree - 1).integral().pre(degree);
+    const int n = degree - 1, terms = std::min<int>(degree, this->size());
+    if (n <= 64 || terms <= 64) {
+      FPS q(n);
+      for (int i = 0; i < n; ++i) {
+        Mint x = i + 1 < terms ? (*this)[i + 1] * Mint(i + 1) : Mint(0);
+        for (int j = 1; j < terms && j <= i; ++j) x -= (*this)[j] * q[i - j];
+        q[i] = x;
+      }
+      return q.integral();
+    }
+    int m = 1;
+    while (2 * m < n) m <<= 1;
+    FPS g = inv(m), q(n), low(2 * m), f(2 * m);
+    g.resize(2 * m);
+    fps_detail::ntt(g);
+    for (int i = 1; i <= m && i < terms; ++i) low[i - 1] = (*this)[i] * Mint(i);
+    fps_detail::ntt(low);
+    for (int i = 0; i < 2 * m; ++i) low[i] *= g[i];
+    fps_detail::intt(low);
+    std::copy_n(low.begin(), m, q.begin());
+    std::fill(low.begin() + m, low.end(), Mint(0));
+    std::copy_n(this->begin(), std::min(n, terms), f.begin());
+    fps_detail::ntt(f);
+    fps_detail::ntt(low);
+    for (int i = 0; i < 2 * m; ++i) f[i] *= low[i];
+    fps_detail::intt(f);
+    for (int i = m; i < n; ++i)
+      f[i - m] = (i + 1 < terms ? (*this)[i + 1] * Mint(i + 1) : Mint(0)) - f[i];
+    std::fill(f.begin() + (n - m), f.end(), Mint(0));
+    fps_detail::ntt(f);
+    for (int i = 0; i < 2 * m; ++i) f[i] *= g[i];
+    fps_detail::intt(f);
+    std::copy_n(f.begin(), n - m, q.begin() + m);
+    return q.integral();
   }
 
-  FPS sqrt(int degree = -1) const {
+ private:
+  template <class RootFunction>
+  FPS sqrt_impl(RootFunction&& get_root, int degree) const {
     if (degree < 0) degree = static_cast<int>(this->size());
     if (degree <= 0) return {};
-    if (this->empty()) return FPS(degree, Mint(0));
-
     int shift = 0;
-    const int source_degree = std::min<int>(this->size(), degree);
-    while (shift < source_degree && (*this)[shift] == Mint(0)) ++shift;
-    if (shift == source_degree) return FPS(degree, Mint(0));
+    const int limit = std::min<int>(degree, this->size());
+    while (shift < limit && (*this)[shift] == Mint(0)) ++shift;
+    if (shift == limit) return FPS(degree);
     if (shift & 1) return {};
-    const int half_shift = shift / 2;
-    if (half_shift >= degree) return FPS(degree, Mint(0));
-
-    const auto root = fps_detail::mod_sqrt((*this)[shift]);
-    if (!root) return {};
-    const int target = degree - half_shift;
-    FPS shifted = (*this >> shift).pre(target);
-    FPS result{*root};
-    const Mint inverse_two = Mint(2).inv();
-    for (int length = 1; length < target; length <<= 1) {
-      const int next = std::min(length << 1, target);
-      result = (result + shifted.pre(next) * result.inv(next)).pre(next) * inverse_two;
+    const int half_shift = shift / 2, n = degree - half_shift;
+    FPS f;
+    if constexpr (std::is_same_v<RootFunction, std::nullptr_t>) {
+      const auto root = fps_detail::mod_sqrt((*this)[shift]);
+      if (!root) return {};
+      f.resize(n);
+      f[0] = *root;
+      std::copy_n(this->begin() + shift + 1, std::min<int>(this->size() - shift, n) - 1, f.begin() + 1);
+    } else {
+      f.resize(n);
+      std::copy_n(this->begin() + shift, std::min<int>(this->size() - shift, n), f.begin());
+      f[0] = get_root(f[0]);
     }
-    result <<= half_shift;
-    result.resize(degree, Mint(0));
-    return result;
+    if (n == 1) return f;
+    const Mint scale = (f[0] + f[0]).inv();
+    for (int i = 1; i < std::min(n, 64); ++i) {
+      Mint value = f[i];
+      for (int j = 1; j < i; ++j) value -= f[j] * f[i - j];
+      f[i] = value * scale;
+    }
+    const Mint inverse_two = Mint(2).inv();
+    FPS inverse, transformed;
+    if (n > 64) {
+      inverse = f.inv(32);
+      transformed = inverse.pre(64);
+      fps_detail::ntt(transformed);
+    }
+    for (int m = 64; m < n; m <<= 1) {
+      const int next = std::min(m * 2, n);
+      FPS square(m * 2);
+      std::copy_n(f.begin(), m, square.begin());
+      fps_detail::ntt(square);
+
+      extend_inverse(square, inverse, transformed);
+      for (Mint& x : square) x *= x;
+      fps_detail::intt(square);
+      std::fill_n(square.begin(), m, Mint(0));
+      for (int i = m; i < next; ++i) square[i] = f[i] - square[i];
+      fps_detail::ntt(square);
+      for (int i = 0; i < m * 2; ++i) square[i] *= transformed[i];
+      fps_detail::intt(square);
+      for (int i = m; i < next; ++i) f[i] = square[i] * inverse_two;
+    }
+    f <<= half_shift;
+    return f;
+  }
+
+ public:
+  FPS sqrt(int degree = -1) const {
+    return sqrt_impl(nullptr, degree);
   }
 
   template <class RootFunction>
   FPS sqrt_with(RootFunction get_root, int degree = -1) const {
-    if (degree < 0) degree = static_cast<int>(this->size());
-    if (degree <= 0) return {};
-    if (this->empty()) return FPS(degree, Mint(0));
-    int shift = 0;
-    const int source_degree = std::min<int>(this->size(), degree);
-    while (shift < source_degree && (*this)[shift] == Mint(0)) ++shift;
-    if (shift == source_degree) return FPS(degree, Mint(0));
-    if (shift & 1) return {};
-    const int half_shift = shift / 2;
-    if (half_shift >= degree) return FPS(degree, Mint(0));
-    const int target = degree - half_shift;
-    FPS shifted = (*this >> shift).pre(target);
-    FPS result{get_root(shifted[0])};
-    const Mint inverse_two = Mint(2).inv();
-    for (int length = 1; length < target; length <<= 1) {
-      const int next = std::min(length << 1, target);
-      result = (result + shifted.pre(next) * result.inv(next)).pre(next) * inverse_two;
-    }
-    result <<= half_shift;
-    result.resize(degree, Mint(0));
-    return result;
+    return sqrt_impl(get_root, degree);
   }
 
   FPS exp(int degree = -1) const {
     if (degree < 0) degree = static_cast<int>(this->size());
     if (degree <= 0) return {};
-    assert(this->empty() || (*this)[0] == Mint(0));
-    assert(degree < Mint::mod());
     if (degree == 1) return FPS{Mint(1)};
 
-    std::vector<Mint> inverse_numbers{Mint(0), Mint(1)};
-    const std::int64_t mod = Mint::mod();
+    FPS inverse_numbers(degree), result(degree);
+    inverse_numbers[1] = result[0] = Mint(1);
+    const int mod = Mint::mod();
+    for (int i = 2; i < degree; ++i)
+      inverse_numbers[i] = -inverse_numbers[mod % i] * Mint(mod / i);
 
-    auto integral_in_place = [&](FPS& series) {
-      const int old_size = static_cast<int>(series.size());
-      while (static_cast<int>(inverse_numbers.size()) <= old_size) {
-        const int i = static_cast<int>(inverse_numbers.size());
-        inverse_numbers.push_back(-inverse_numbers[mod % i] * Mint(mod / i));
-      }
-      series.insert(series.begin(), Mint(0));
-      for (int i = 1; i <= old_size; ++i) series[i] *= inverse_numbers[i];
-    };
-    auto diff_in_place = [](FPS& series) {
-      if (series.empty()) return;
-      series.erase(series.begin());
-      Mint multiplier = 1;
-      for (Mint& value : series) {
-        value *= multiplier;
-        multiplier += Mint(1);
+    const int initial = std::min(degree, 64);
+    const int size = std::min<int>(degree, this->size());
+    FPS derivative(initial);
+    for (int i = 1; i < std::min(size, initial); ++i) derivative[i] = (*this)[i] * i;
+    auto start = [&](FPS& a, int n, int sign) {
+      for (int i = 1; i < n; ++i) {
+        Mint sum = 0;
+        for (int j = 1; j <= i; ++j) sum += derivative[j] * a[i - j];
+        a[i] = sum * inverse_numbers[i] * sign;
       }
     };
+    start(result, initial, 1);
+    if (degree == initial) return result;
+    FPS inverse_series(initial / 2);
+    inverse_series[0] = Mint(1);
+    start(inverse_series, initial / 2, -1);
+    FPS inverse_transform = inverse_series.pre(initial);
+    fps_detail::ntt(inverse_transform);
 
-    FPS result{Mint(1), this->size() > 1 ? (*this)[1] : Mint(0)};
-    FPS inverse_series{Mint(1)};
-    FPS inverse_transform{Mint(1), Mint(1)};
-
-    // This is the divide-and-conquer Newton recurrence for exp.  Each round
-    // updates both the result and the inverse of the result while reusing the
-    // forward transform of the current approximation.
-    for (int length = 2; length < degree; length <<= 1) {
-      FPS transformed = result;
-      transformed.resize(length << 1, Mint(0));
+    for (int m = initial; m < degree; m <<= 1) {
+      const int count = std::min(m, degree - m);
+      const int z = count <= m / 2 ? m : 2 * m;
+      const Mint scale = -Mint((mod - 1) / z);
+      FPS transformed(z);
+      std::copy_n(result.begin(), m, transformed.begin());
       fps_detail::ntt(transformed);
+      if (z > m) extend_inverse(transformed, inverse_series, inverse_transform);
 
-      FPS previous_inverse = inverse_transform;
-      FPS correction(length, Mint(0));
-      for (int i = 0; i < length; ++i) correction[i] = transformed[i] * previous_inverse[i];
-      fps_detail::intt(correction);
-      std::fill(correction.begin(), correction.begin() + length / 2, Mint(0));
-      fps_detail::ntt(correction);
-      for (int i = 0; i < length; ++i) correction[i] *= -previous_inverse[i];
-      fps_detail::intt(correction);
-      inverse_series.insert(inverse_series.end(), correction.begin() + length / 2, correction.end());
-
-      inverse_transform = inverse_series;
-      inverse_transform.resize(length << 1, Mint(0));
-      fps_detail::ntt(inverse_transform);
-
-      FPS error(this->pre(length));
-      error.resize(length, Mint(0));
-      diff_in_place(error);
-      error.push_back(Mint(0));
+      FPS error(m);
+      for (int i = 1; i < std::min(size, m); ++i) error[i] = (*this)[i] * i;
       fps_detail::ntt(error);
-      for (int i = 0; i < length; ++i) error[i] *= transformed[i];
-      fps_detail::intt(error);
-      error -= result.diff();
-      error.resize(length << 1, Mint(0));
-      for (int i = 0; i < length - 1; ++i) {
-        error[length + i] = error[i];
-        error[i] = Mint(0);
+      for (int i = 0; i < m; ++i) error[i] *= transformed[i];
+      fps_detail::intt_raw(error);
+      for (int i = 0; i < count; ++i) error[i] = error[i] * inverse_numbers[m] - result[i] * i;
+      error.resize(count);
+      error.resize(z);
+      fps_detail::ntt(error);
+      for (int i = 0; i < z; ++i) error[i] *= inverse_transform[i];
+      fps_detail::intt_raw(error);
+      for (int i = 0; i < count; ++i) {
+        error[i] *= scale * inverse_numbers[m + i];
+        if (m + i < size) error[i] += (*this)[m + i];
       }
+      std::fill(error.begin() + count, error.end(), Mint(0));
       fps_detail::ntt(error);
-      for (int i = 0; i < length * 2; ++i) error[i] *= inverse_transform[i];
-      fps_detail::intt(error);
-      error.pop_back();
-      integral_in_place(error);
-      for (int i = length; i < std::min<int>(this->size(), length * 2); ++i) error[i] += (*this)[i];
-      std::fill(error.begin(), error.begin() + length, Mint(0));
-      fps_detail::ntt(error);
-      for (int i = 0; i < length * 2; ++i) error[i] *= transformed[i];
-      fps_detail::intt(error);
-      result.insert(result.end(), error.begin() + length, error.end());
+      if (z == m) {
+        std::copy_n(result.begin(), count, transformed.begin());
+        std::fill(transformed.begin() + count, transformed.end(), Mint(0));
+        fps_detail::ntt(transformed);
+      }
+      for (int i = 0; i < z; ++i) error[i] *= transformed[i];
+      fps_detail::intt_raw(error);
+      for (int i = 0; i < count; ++i) result[m + i] = error[i] * scale;
     }
-    return result.pre(degree);
+    return result;
   }
 
   FPS pow(std::int64_t exponent, int degree = -1) const {
@@ -560,4 +605,4 @@ struct FormalPowerSeries : std::vector<Mint> {
 template <class Mint>
 using FPS = FormalPowerSeries<Mint>;
 
-}  // namespace blueberry
+}

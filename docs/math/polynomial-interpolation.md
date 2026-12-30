@@ -24,7 +24,8 @@ documentation_of: //blueberry/math/polynomial-interpolation.hpp
 
 ## 概要・前提 {#概要前提}
 
-- ACLにはない補間演算を、ACL畳み込みと既存FPSで実装します。
+- $Q(X)=\prod_i(X-x_i)$ とし、導関数 $Q'(X)$ を[多点評価]({{ '/blueberry/math/multipoint-evaluation.hpp.html' | relative_url }})の積木で評価します。点が相異なるので、分母 $Q'(x_i)$ はすべて非零です。分母の累積積を作り、総積の逆元から逆順に $y_i/Q'(x_i)$ を求めます。
+- 節点ごとの補間結果は、左右それぞれの結果に兄弟の積多項式を掛けて足します。積木の構築時のNTTを再利用し、2つの積を足してから一度だけ逆変換します。16点以下では合成除法を使います。
 - `N < mod`、内部添字がintに収まり、`4*bit_ceil(N+1)` 以下の2冪NTT長をサポートする範囲を十分条件とします。998244353を想定します。
 
 </details>

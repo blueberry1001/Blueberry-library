@@ -13,9 +13,12 @@ namespace discrete_log_detail {
 using U = unsigned int;
 inline std::vector<std::pair<U,int>> factors(U n) {
   std::vector<std::pair<U,int>> out;
+  auto prime = [&] { return n >= (1U << 18) && atcoder::internal::is_prime_constexpr(int(n)); };
+  if (prime()) return {{n,1}};
   for (U p=2; p*p <= n; p += p == 2 ? 1 : 2) if (n % p == 0) {
     int e=0; do { n/=p; ++e; } while (n%p==0);
     out.emplace_back(p,e);
+    if (prime()) break;
   }
   if (n>1) out.emplace_back(n,1);
   return out;
@@ -60,11 +63,18 @@ inline std::optional<std::int64_t> discrete_log(std::int64_t a,std::int64_t b,st
   if(std::gcd(b,m)!=1) return std::nullopt;
   using namespace discrete_log_detail;
   atcoder::internal::barrett mod{U(m)};
-  U base=U(a%m), target=U(b*atcoder::inv_mod(factor,m)%m), v=1;
-  for(int j=0;j<512;++j) {
-    if(v==target) return offset+j;
-    if(j && v==1) return std::nullopt;
-    v=mod.mul(v,base);
+  U base=U(a%m), target=U(b*atcoder::inv_mod(factor,m)%m);
+  U x=1, y=base, z=mod.mul(base,base), w=mod.mul(z,base), step=mod.mul(z,z);
+  for(int j=0;j<512;j+=4) {
+    if(x==target) return offset+j;
+    if(y==target) return offset+j+1;
+    if(z==target) return offset+j+2;
+    if(w==target) return offset+j+3;
+    if((j && x==1) || y==1 || z==1 || w==1) return std::nullopt;
+    x=mod.mul(x,step);
+    y=mod.mul(y,step);
+    z=mod.mul(z,step);
+    w=mod.mul(w,step);
   }
   U phi=U(m); for(auto [p,e]:factors(U(m))) { (void)e; phi-=phi/p; }
   U order=phi; auto fs=factors(phi);
@@ -79,7 +89,7 @@ inline std::optional<std::int64_t> discrete_log(std::int64_t a,std::int64_t b,st
       auto digit=search(generator,power(remaining,exponent,mod),p,mod);
       if(!digit) return std::nullopt;
       U term=*digit*place; residue+=term; place*=p;
-      remaining=mod.mul(remaining,power(invbase,term,mod));
+      if (i+1<e) remaining=mod.mul(remaining,power(invbase,term,mod));
     }
     U delta=U((std::uint64_t(residue)+place-result%place)%place);
     delta=U(std::uint64_t(delta)*atcoder::inv_mod(period%place,place)%place);

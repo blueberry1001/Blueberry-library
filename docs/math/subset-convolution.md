@@ -26,7 +26,9 @@ documentation_of: //blueberry/math/subset-convolution.hpp
 
 - 集合の要素数ごとのzeta変換（ranked transform）を使います。ACLの通常の多項式convolutionは再実装しません。自動パディングはしません。
 - `T{}` はゼロ、Tはコピー・`+=`・`-=`・`*` を持つ型です。係数演算・コピーをO(1)とします。中間値を含む全演算のオーバーフローを呼出側で防いでください。
-- `N<=128` でconst参照の係数同士を乗算・加算できる場合は部分集合を直接列挙し、O(3^K)時間・O(N)領域で計算します。それ以外は2本の連続したrank配列を使い、各maskの係数積を高い次数から上書きします。zetaでは `rank <= popcount(mask)`、逆変換では最終対角に寄与する次数だけを処理します。
+- `N<=128` でconst参照の係数同士を乗算・加算できる場合は部分集合を直接列挙し、O(3^K)時間・O(N)領域で計算します。それ以外は長さ `N(K+1)` の係数配列2本と、各maskの要素数を記録するNバイトの表を使います。
+- 各maskの初期化や積の計算が済むたびに、そのmaskで終わる長さ2, 4, 8, …のブロックを短い順に合成します。各長さで先頭添字が長さの倍数のブロックだけを処理します。zeta変換では、ブロック内で固定された上位ビットの1の個数より低い次数を省きます。
+- 要素数rの集合は逆変換で自分自身と上位集合にしか寄与しないので、係数積は次数 `min(K, 2r)` からrまで降順に上書きします。逆変換で1ビット追加した後、さらに追加できるビット数は `K - popcount(ブロック末尾のmask)` です。したがって次数 `r + 1 + K - popcount(ブロック末尾のmask)` を超える項も省けます。
 - 入力はconst参照で変更せず、返り値は独立したvectorです。内部参照や格納領域を公開しません。
 - N(K+1)がsize_tに収まり、vectorが確保可能なサイズであることが前提です。
 
@@ -73,6 +75,6 @@ auto c = blueberry::subset_convolution(a, b);
 - [Björklund, Husfeldt, Kaski, Koivisto: Fourier meets Möbius (2006)](https://arxiv.org/abs/cs/0611101): ranked zeta/Möbius による O(K²2^K) 部分集合畳み込みの原論文。
 - [Library Checker Subset Convolution](https://judge.yosupo.jp/problem/subset_convolution): `verify/math/subset-convolution.test.cpp`。
 - [Fastest 352953](https://judge.yosupo.jp/submission/352953)、[339759](https://judge.yosupo.jp/submission/339759): SIMD と専用剰余演算を用いる実装を調査。命令セット依存の公開コードは転記せず、連続配列の汎用実装を採用しました。公開実行時間とローカル時間は直接比較しません。
-- `tests/random/algebra-expansion.cpp`: 全分割の独立 oracle、空・長さ1を検証。
+- `tests/random/algebra-expansion.cpp`: 全分割の愚直解、空・長さ1、標数2、乗算の左右で結果が異なる上三角行列を検証。
 
 </details>
