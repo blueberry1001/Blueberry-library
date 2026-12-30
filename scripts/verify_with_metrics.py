@@ -96,7 +96,7 @@ def environment_info():
     cpu = platform.processor()
     cpuinfo = Path("/proc/cpuinfo")
     if cpuinfo.exists():
-        for line in cpuinfo.read_text().splitlines():
+        for line in cpuinfo.read_text(encoding="utf-8").splitlines():
             if line.startswith("model name"):
                 cpu = line.split(":", 1)[1].strip()
                 break
@@ -400,7 +400,7 @@ def main():
     baseline = None
     if args.baseline.exists():
         try:
-            baseline = json.loads(args.baseline.read_text())
+            baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
         except (ValueError, OSError) as error:
             print(f"Baseline unavailable: {error}", file=sys.stderr)
     report = {
@@ -415,7 +415,7 @@ def main():
     report["environment"]["tle_seconds"] = args.tle
     args.selection = None
     if args.plan is not None:
-        args.selection = json.loads(args.plan.read_text())
+        args.selection = json.loads(args.plan.read_text(encoding="utf-8"))
         validate_selection(args.selection, [p.as_posix() for p in discover_verification_files()], report["revision"])
         validate_plan_against_repository(args.selection)
         if args.selection.get("repeats") != args.repeats:
@@ -439,10 +439,10 @@ def main():
                 run_url = ("https://github.com/" + os.environ["GITHUB_REPOSITORY"] +
                            "/actions/runs/" + os.environ["GITHUB_RUN_ID"])
             state = update_state(load_state(args.state), report, Path.cwd(), run_url=run_url)
-            (args.output / "state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n")
+            (args.output / "state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if report["succeeded"] and args.save_baseline:
         args.baseline.parent.mkdir(parents=True, exist_ok=True)
-        args.baseline.write_text((args.output / "current.json").read_text())
+        args.baseline.write_text((args.output / "current.json").read_text(encoding="utf-8"))
     return 0 if report["succeeded"] else 1
 
 

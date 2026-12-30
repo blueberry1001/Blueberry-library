@@ -15,7 +15,7 @@ FLAGS = ["-std=c++20", "-O2", "-DNDEBUG", "-Wall", "-Wextra", "-Werror", "-I."]
 
 def main():
     cpu = next((line.split(":", 1)[1].strip() for line in
-                pathlib.Path("/proc/cpuinfo").read_text().splitlines()
+                pathlib.Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines()
                 if line.startswith("model name")), "unknown")
     result = {"compiler": subprocess.check_output(["g++", "--version"], text=True),
               "flags": FLAGS, "platform": platform.platform(), "cpu": cpu,
@@ -49,7 +49,7 @@ def main():
             if len(checksums) != 1:
                 raise RuntimeError(f"checksum mismatch for {workload}: {checksums}")
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(json.dumps(result, indent=2) + "\n")
+    OUTPUT.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(OUTPUT)
 
 

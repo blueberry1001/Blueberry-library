@@ -30,8 +30,8 @@ def main():
             print(f"Published receipts unavailable ({type(error).__name__}); using saved/seed receipts.")
     destination = Path(".verification/previous-state.json")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n")
-    Path(".verification/state.json").write_text(destination.read_text())
+    destination.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    Path(".verification/state.json").write_text(destination.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

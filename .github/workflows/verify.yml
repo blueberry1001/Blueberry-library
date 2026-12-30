@@ -36,7 +36,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Restore lightweight verification receipts
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .verification/saved-state.json
           key: verified-state-v1-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -49,7 +49,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/plan_verification.py --state .verification/previous-state.json
       - name: Upload auditable selection
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ci-plan
           path: |
@@ -156,7 +156,7 @@ jobs:
           fetch-depth: 0
 
       - name: Download verification selection
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ci-plan
           path: .verification
@@ -208,20 +208,23 @@ jobs:
         run: make benchmark-smoke
 
       - name: Generate documentation for preflight
+        if: needs.plan.outputs.mode == 'full'
         run: make docs
 
       - name: Build documentation before full verification
+        if: needs.plan.outputs.mode == 'full'
         uses: actions/jekyll-build-pages@v1
         with:
           source: ./.verify-helper/markdown
           destination: ./.build/site
 
       - name: Check documentation structure
+        if: needs.plan.outputs.mode == 'full'
         run: python scripts/check_site.py --without-metrics
 
       - name: Restore last successful main benchmark
         id: benchmark-baseline
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .verification/baseline.json
           key: benchmark-v1-${{ runner.os }}-${{ hashFiles('requirements-dev.txt', '.verify-helper/config.toml', 'scripts/verify_with_metrics.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -241,14 +244,14 @@ jobs:
 
       - name: Save lightweight verification receipts
         if: always() && github.ref == 'refs/heads/main' && hashFiles('.verification/saved-state.json') != ''
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .verification/saved-state.json
           key: verified-state-v1-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload verification measurements (including failures)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: verification-metrics
           path: |
@@ -268,7 +271,7 @@ jobs:
 
       - name: Configure GitHub Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Build GitHub Pages
         uses: actions/jekyll-build-pages@v1
@@ -285,32 +288,68 @@ jobs:
 
       - name: Save main benchmark baseline
         if: github.ref == 'refs/heads/main' && needs.plan.outputs.mode == 'full' && needs.plan.outputs.repeats == '3'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .verification/baseline.json
           key: ${{ steps.benchmark-baseline.outputs.cache-primary-key }}
 
       - name: Upload GitHub Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ./.build/site
 
   dynamic-fenwick-performance:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
     steps:
+      - name: Download verification selection
+        uses: actions/download-artifact@v8
+        with:
+          name: ci-plan
+          path: .verification
+
+      - name: Check whether Dynamic Fenwick benchmark is affected
+        id: scope
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          plan = json.loads(Path(".verification/ci-plan.json").read_text(encoding="utf-8"))
+          watched = {
+              "blueberry/data-structure/dynamic-fenwick-tree.hpp",
+              "benchmark/dynamic-fenwick-1d.cpp",
+              "benchmark/run_dynamic_fenwick_1d.py",
+              "scripts/check_dynamic_fenwick_performance.py",
+          }
+          changed = {
+              change[key]
+              for change in plan.get("changed_files", [])
+              for key in ("path", "previous_path")
+              if key in change
+          }
+          run = plan.get("mode") == "full" or bool(changed & watched)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"run={'true' if run else 'false'}\n")
+          PY
+
       - name: Checkout
+        if: steps.scope.outputs.run == 'true'
         uses: actions/checkout@v7
 
       - name: Prepare measurement record
+        if: steps.scope.outputs.run == 'true'
         run: |
           mkdir -p .verification/dynamic-fenwick-performance
           printf '%s\n' '{"status":"not_measured","reason":"benchmark did not complete"}' > .verification/dynamic-fenwick-performance/assessment.json
 
       - name: Checkout pinned Nyaan reference
+        if: steps.scope.outputs.run == 'true'
         uses: actions/checkout@v7
         with:
           repository: NyaanNyaan/library
@@ -319,6 +358,7 @@ jobs:
           persist-credentials: false
 
       - name: Compare Dynamic Fenwick against Nyaan
+        if: steps.scope.outputs.run == 'true'
         run: |
           set -o pipefail
           test "$(git -C .deps/nyaan-library rev-parse HEAD)" = b3981adc80a800b2584980b01821324ea6c77183
@@ -329,6 +369,7 @@ jobs:
             2>&1 | tee .verification/dynamic-fenwick-performance/benchmark.log
 
       - name: Check performance and measurement integrity
+        if: steps.scope.outputs.run == 'true'
         run: |
           python3 scripts/check_dynamic_fenwick_performance.py \
             --results .verification/dynamic-fenwick-performance/measurements.json \
@@ -337,8 +378,8 @@ jobs:
             --output .verification/dynamic-fenwick-performance/assessment.json
 
       - name: Upload benchmark data and failures
-        if: always()
-        uses: actions/upload-artifact@v4
+        if: always() && steps.scope.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
         with:
           name: dynamic-fenwick-performance
           path: .verification/dynamic-fenwick-performance/
@@ -346,9 +387,13 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
+      - name: Dynamic Fenwick benchmark not affected
+        if: steps.scope.outputs.run != 'true'
+        run: echo 'Dynamic Fenwick sources were not changed; benchmark skipped.'
+
   performance-screen:
-    needs: verify
-    if: always() && needs.verify.result != 'skipped'
+    needs: [plan, verify]
+    if: needs.verify.result == 'success' && needs.plan.outputs.compile_required == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -359,7 +404,7 @@ jobs:
 
       - name: Download initial verification evidence
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: verification-metrics
           path: .verification
@@ -403,7 +448,7 @@ jobs:
 
       - name: Upload performance rechecks (including failures)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: verification-performance-recheck
           path: .verification/performance-recheck/
@@ -425,4 +470,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
