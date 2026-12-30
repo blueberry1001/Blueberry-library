@@ -20,15 +20,15 @@ class OrderedMultiset {
   OrderedMultiset(const OrderedMultiset&) = default;
   OrderedMultiset& operator=(const OrderedMultiset&) = default;
   OrderedMultiset(OrderedMultiset&& other)
-      noexcept(std::is_nothrow_move_constructible_v<Compare>)
-      : compare_(std::move(other.compare_)), nodes_(std::move(other.nodes_)), free_(std::move(other.free_)),
+      noexcept(std::is_nothrow_copy_constructible_v<Compare>)
+      : compare_(other.compare_), nodes_(std::move(other.nodes_)), free_(std::move(other.free_)),
         root_(std::exchange(other.root_, -1)), state_(other.state_) {
     other.nodes_.clear(); other.free_.clear();
   }
   OrderedMultiset& operator=(OrderedMultiset&& other)
-      noexcept(std::is_nothrow_move_assignable_v<Compare>) {
+      noexcept(std::is_nothrow_copy_assignable_v<Compare>) {
     if (this == &other) return *this;
-    compare_ = std::move(other.compare_); nodes_ = std::move(other.nodes_); free_ = std::move(other.free_);
+    compare_ = other.compare_; nodes_ = std::move(other.nodes_); free_ = std::move(other.free_);
     root_ = std::exchange(other.root_, -1); state_ = other.state_;
     other.nodes_.clear(); other.free_.clear();
     return *this;

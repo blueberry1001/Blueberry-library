@@ -333,7 +333,7 @@ jobs:
               for key in ("path", "previous_path")
               if key in change
           }
-          run = plan.get("mode") == "full" or bool(changed & watched)
+          run = plan.get("mode") == "full" or not plan.get("base_sha") or bool(changed & watched)
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"run={'true' if run else 'false'}\n")
           PY

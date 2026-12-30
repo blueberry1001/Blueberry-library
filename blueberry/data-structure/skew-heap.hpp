@@ -28,12 +28,12 @@ class SkewHeap {
   explicit SkewHeap(Compare compare = {}) : compare_(std::move(compare)) {}
   SkewHeap(const SkewHeap&) = delete;
   SkewHeap& operator=(const SkewHeap&) = delete;
-  SkewHeap(SkewHeap&& other) noexcept(std::is_nothrow_move_constructible_v<Compare>)
+  SkewHeap(SkewHeap&& other) noexcept(std::is_nothrow_copy_constructible_v<Compare>)
       : root_(std::exchange(other.root_, nullptr)), size_(std::exchange(other.size_, 0)),
-        compare_(std::move(other.compare_)) {}
-  SkewHeap& operator=(SkewHeap&& other) noexcept(std::is_nothrow_move_assignable_v<Compare>) {
+        compare_(other.compare_) {}
+  SkewHeap& operator=(SkewHeap&& other) noexcept(std::is_nothrow_copy_assignable_v<Compare>) {
     if (this != &other) {
-      clear(); compare_ = std::move(other.compare_);
+      clear(); compare_ = other.compare_;
       root_ = std::exchange(other.root_, nullptr); size_ = std::exchange(other.size_, 0);
     }
     return *this;

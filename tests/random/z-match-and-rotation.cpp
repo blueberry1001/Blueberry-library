@@ -48,12 +48,15 @@ void check(bool ok, unsigned long long seed, const char* msg) {
 }
 
 void test_fixed(unsigned long long seed) {
-  for (const std::string& t : {"", "a", "aa", "aaaa", "ababab", "abacaba"}) {
-    for (const std::string& p : {"", "a", "b", "aa", "ab", "aba", "abababx", "aaaaaaaa"}) {
+  for (const char* t_raw : {"", "a", "aa", "aaaa", "ababab", "abacaba"}) {
+    const std::string t(t_raw);
+    for (const char* p_raw : {"", "a", "b", "aa", "ab", "aba", "abababx", "aaaaaaaa"}) {
+      const std::string p(p_raw);
       check(blueberry::z_match(t, p) == brute_z_match(t, p), seed, "fixed z_match string");
     }
   }
-  for (const std::string& s : {"", "a", "aa", "aaa", "ab", "ba", "aba", "bab", "abab", "baba", "bcabca", "aaabaaab"}) {
+  for (const char* s_raw : {"", "a", "aa", "aaa", "ab", "ba", "aba", "bab", "abab", "baba", "bcabca", "aaabaaab"}) {
+    const std::string s(s_raw);
     check(blueberry::minimum_rotation(s) == brute_min_rotation(s), seed, "fixed min_rotation string");
     check(blueberry::minimum_rotation(s, std::greater<>{}) == brute_min_rotation(s, std::greater<>{}),
           seed, "fixed min_rotation greater");

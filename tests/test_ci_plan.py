@@ -262,6 +262,41 @@ class WorkflowGateTests(unittest.TestCase):
         self.assertEqual(refs[0], refs[1])
         self.assertRegex(refs[0], r"^[0-9a-f]{40}$")
 
+    def test_dynamic_fenwick_gate_handles_missing_base_and_paths(self):
+        import os
+        import re
+        import subprocess
+        import sys
+        import tempfile
+
+        workflow = Path(__file__).resolve().parents[1] / ".github/workflows/verify.yml"
+        job = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]["dynamic-fenwick-performance"]
+        scope_step = next(s for s in job["steps"] if s.get("id") == "scope")
+        script = re.search(r"<<'PY'\n(.*?)\nPY", scope_step["run"], re.S).group(1)
+
+        def eval_plan(plan):
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                (base / ".verification").mkdir()
+                (base / ".verification/ci-plan.json").write_text(json.dumps(plan), encoding="utf-8")
+                out = base / "github_output"
+                env = dict(os.environ, GITHUB_OUTPUT=str(out))
+                subprocess.run([sys.executable, "-c", script], cwd=base, env=env, check=True)
+                return out.read_text(encoding="utf-8").strip()
+
+        self.assertEqual(eval_plan({"mode": "full", "base_sha": "a" * 40, "changed_files": []}), "run=true")
+        self.assertEqual(eval_plan({"mode": "affected", "base_sha": None, "changed_files": []}), "run=true")
+        self.assertEqual(
+            eval_plan({"mode": "affected", "base_sha": "a" * 40,
+                       "changed_files": [{"path": "blueberry/data-structure/dynamic-fenwick-tree.hpp"}]}),
+            "run=true",
+        )
+        self.assertEqual(
+            eval_plan({"mode": "affected", "base_sha": "a" * 40,
+                       "changed_files": [{"path": "README.md"}]}),
+            "run=false",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -131,6 +131,7 @@
 
 - 専用ドライバ: [verify/data-structure/double-ended-priority-queue.test.cpp](../verify/data-structure/double-ended-priority-queue.test.cpp) / [問題](https://judge.yosupo.jp/problem/double_ended_priority_queue)
 - 関連ローカルテスト: [tests/random/specialized-structures.cpp](../tests/random/specialized-structures.cpp)
+- 関連ローカルテスト: [tests/random/stateful-comparator-move.cpp](../tests/random/stateful-comparator-move.cpp)
 
 ## Dual Segment Tree
 
@@ -237,6 +238,7 @@
 - 専用ドライバ: [verify/data-structure/ordered-multiset-large-composite.test.cpp](../verify/data-structure/ordered-multiset-large-composite.test.cpp) / [問題](https://judge.yosupo.jp/problem/point_set_range_composite_large_array)
 - 専用ドライバ: [verify/data-structure/ordered-multiset-priority-queue.test.cpp](../verify/data-structure/ordered-multiset-priority-queue.test.cpp) / [問題](https://judge.yosupo.jp/problem/double_ended_priority_queue)
 - 関連ローカルテスト: [tests/random/legacy-treap.cpp](../tests/random/legacy-treap.cpp)
+- 関連ローカルテスト: [tests/random/stateful-comparator-move.cpp](../tests/random/stateful-comparator-move.cpp)
 
 ## Ordered Set
 
@@ -245,6 +247,7 @@
 - 専用ドライバ: [verify/data-structure/ordered-set.test.cpp](../verify/data-structure/ordered-set.test.cpp) / [問題](https://judge.yosupo.jp/problem/ordered_set)
 - 専用ドライバ: [verify/data-structure/predecessor.test.cpp](../verify/data-structure/predecessor.test.cpp) / [問題](https://judge.yosupo.jp/problem/predecessor_problem)
 - 関連ローカルテスト: [tests/random/data-structure-expansion.cpp](../tests/random/data-structure-expansion.cpp)
+- 関連ローカルテスト: [tests/random/stateful-comparator-move.cpp](../tests/random/stateful-comparator-move.cpp)
 
 ## Persistent Array
 
@@ -345,6 +348,7 @@
 
 - 専用ドライバ: [verify/data-structure/skew-heap.test.cpp](../verify/data-structure/skew-heap.test.cpp) / [問題](https://judge.yosupo.jp/problem/shortest_path)
 - 関連ローカルテスト: [tests/random/specialized-structures.cpp](../tests/random/specialized-structures.cpp)
+- 関連ローカルテスト: [tests/random/stateful-comparator-move.cpp](../tests/random/stateful-comparator-move.cpp)
 - 最短路ドライバで優先度キューとmeldを使用します。meld専用の公式問題は未登録です。
 - 最短路の利用例だけでは、空ヒープ・自己meld・所有権移動・全てのmeld順を網羅しません。
 - 複数ヒープをmultisetの愚直解と比較するローカルテストも併用する。

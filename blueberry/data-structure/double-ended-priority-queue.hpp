@@ -82,11 +82,11 @@ class DoubleEndedPriorityQueue {
   DoubleEndedPriorityQueue(const DoubleEndedPriorityQueue&) = default;
   DoubleEndedPriorityQueue& operator=(const DoubleEndedPriorityQueue&) = default;
   DoubleEndedPriorityQueue(DoubleEndedPriorityQueue&& other)
-      noexcept(std::is_nothrow_move_constructible_v<std::vector<T>> && std::is_nothrow_move_constructible_v<Compare>)
-      : data_(std::move(other.data_)), compare_(std::move(other.compare_)) { other.data_.clear(); }
+      noexcept(std::is_nothrow_move_constructible_v<std::vector<T>> && std::is_nothrow_copy_constructible_v<Compare>)
+      : data_(std::move(other.data_)), compare_(other.compare_) { other.data_.clear(); }
   DoubleEndedPriorityQueue& operator=(DoubleEndedPriorityQueue&& other)
-      noexcept(std::is_nothrow_move_assignable_v<std::vector<T>> && std::is_nothrow_move_assignable_v<Compare>) {
-    if (this != &other) { compare_ = std::move(other.compare_); data_ = std::move(other.data_); other.data_.clear(); }
+      noexcept(std::is_nothrow_move_assignable_v<std::vector<T>> && std::is_nothrow_copy_assignable_v<Compare>) {
+    if (this != &other) { compare_ = other.compare_; data_ = std::move(other.data_); other.data_.clear(); }
     return *this;
   }
   std::size_t size() const { return data_.size(); }
