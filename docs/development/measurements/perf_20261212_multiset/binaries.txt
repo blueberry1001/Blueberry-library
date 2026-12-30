@@ -1,0 +1,12 @@
+PASS g++ gnu++20
+PASS g++ gnu++23
+same g++ verify/data-structure/ordered-multiset-composite.test.cpp ae903a595a7506860c9bd3378c22605d00ec455d547bb9b35a2c5a56eb194082
+same g++ verify/data-structure/ordered-multiset-large-composite.test.cpp 49bdd613b097f70dac6647772d6ae954ac1baac9c5821ca4f79d1659dd2f5729
+same g++ verify/data-structure/ordered-multiset-priority-queue.test.cpp 8e8493db49a0237161b30d831408d834b9890fb1ab4558c62218c8c51023570e
+diff g++ bench.cpp
+PASS clang++ gnu++20
+PASS clang++ gnu++23
+same clang++ verify/data-structure/ordered-multiset-composite.test.cpp d64f8b8163108c67a88fd4e864bdebc5f9d9a72cfcb95efbd79c78c261740443
+same clang++ verify/data-structure/ordered-multiset-large-composite.test.cpp 7a678c60ab365a8c682f60614ae8b0516a5d6475b8904a463986f4246a5e332b
+same clang++ verify/data-structure/ordered-multiset-priority-queue.test.cpp 91b32113efc32f75e7b49a384c6579ce71257e8576207618d70af2f43ec26888
+same clang++ bench.cpp 1227c140c92e29a85e7361827208978fa656e7bd4395663d5449700302f848b8

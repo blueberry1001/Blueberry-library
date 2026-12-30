@@ -1,0 +1,31 @@
+--- a/blueberry/data-structure/ordered-multiset.hpp
++++ b/blueberry/data-structure/ordered-multiset.hpp
+@@ -124,11 +124,10 @@
+   }
+   bool erase_first(int& v, const T& value) {
+     if (v == -1) return false;
+-    const T& key = nodes_[v].value;
+-    if (compare_(key, value)) {
++    if (compare_(nodes_[v].value, value)) {
+       if (!erase_first(nodes_[v].right, value)) return false;
+     } else if (!erase_first(nodes_[v].left, value)) {
+-      if (compare_(value, key)) return false;
++      if (compare_(value, nodes_[v].value)) return false;
+       v = erase_root(v); return true;
+     }
+     pull(v); return true;
+@@ -169,10 +168,10 @@
+     const int left = count_node(nodes_[v].left);
+     if (r <= left) return prod_node(nodes_[v].left, l, r);
+     if (l > left) return prod_node(nodes_[v].right, l - left - 1, r - left - 1);
+-    T result = l < left ? prod_node(nodes_[v].left, l, left) : nodes_[v].value;
+-    if (l < left) result = op(result, nodes_[v].value);
+-    if (left + 1 < r) return op(result, prod_node(nodes_[v].right, 0, r - left - 1));
+-    return std::move_if_noexcept(result);
++    T result = nodes_[v].value;
++    if (l < left) result = op(prod_node(nodes_[v].left, l, left), result);
++    if (left + 1 < r) result = op(result, prod_node(nodes_[v].right, 0, r - left - 1));
++    return result;
+   }
+   Compare compare_;
+   std::vector<Node> nodes_;

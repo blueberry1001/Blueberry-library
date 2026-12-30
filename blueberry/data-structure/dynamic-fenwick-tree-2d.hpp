@@ -21,11 +21,15 @@ class DynamicFenwickTree2D {
   DynamicFenwickTree2D(const DynamicFenwickTree2D&) = default;
   DynamicFenwickTree2D& operator=(const DynamicFenwickTree2D&) = default;
   DynamicFenwickTree2D(DynamicFenwickTree2D&& other)
+      noexcept(std::is_nothrow_move_constructible_v<std::unordered_map<Coord, int>> &&
+               std::is_nothrow_move_constructible_v<std::vector<Node>>)
       : n_(std::exchange(other.n_, 0)), m_(std::exchange(other.m_, 0)),
         roots_(std::move(other.roots_)), nodes_(std::move(other.nodes_)) {
     other.roots_.clear(); other.nodes_.clear();
   }
-  DynamicFenwickTree2D& operator=(DynamicFenwickTree2D&& other) {
+  DynamicFenwickTree2D& operator=(DynamicFenwickTree2D&& other)
+      noexcept(std::is_nothrow_move_assignable_v<std::unordered_map<Coord, int>> &&
+               std::is_nothrow_move_assignable_v<std::vector<Node>>) {
     if (this == &other) return *this;
     roots_ = std::move(other.roots_); nodes_ = std::move(other.nodes_);
     n_ = std::exchange(other.n_, 0); m_ = std::exchange(other.m_, 0);

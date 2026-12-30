@@ -1,0 +1,11 @@
+--- a/blueberry/data-structure/ordered-multiset.hpp
++++ b/blueberry/data-structure/ordered-multiset.hpp
+@@ -172,7 +172,7 @@
+     T result = l < left ? prod_node(nodes_[v].left, l, left) : nodes_[v].value;
+     if (l < left) result = op(result, nodes_[v].value);
+     if (left + 1 < r) return op(result, prod_node(nodes_[v].right, 0, r - left - 1));
+-    return std::move_if_noexcept(result);
++    return result;
+   }
+   Compare compare_;
+   std::vector<Node> nodes_;

@@ -1,0 +1,38 @@
+import collections
+import csv
+import statistics
+import sys
+
+times = collections.defaultdict(list)
+checksums = collections.defaultdict(dict)
+versions_seen = set()
+cases_seen = set()
+with open(sys.argv[1], encoding="utf-8") as source:
+    for row in csv.DictReader(source):
+        case = (row["points"], row["distribution"], row["operation"])
+        version = row["version"]
+        index = int(row["run"])
+        key = case + (version,)
+        if len(times[key]) + 1 != index:
+            raise ValueError(f"out of order {key} {index}")
+        if checksums[case].setdefault(index, row["checksum"]) != row["checksum"]:
+            raise ValueError(f"mismatch {case} {index}")
+        times[key].append(float(row["cpu_ms"]))
+        versions_seen.add(version)
+        cases_seen.add(case)
+
+if "main" not in versions_seen:
+    raise ValueError("missing main baseline version")
+for case in sorted(cases_seen):
+    for version in sorted(versions_seen):
+        if case + (version,) not in times:
+            raise ValueError(f"missing version {version!r} for {case}")
+
+out = csv.writer(sys.stdout, lineterminator="\n")
+out.writerow(["points", "distribution", "operation", "version", "median_ms", "min_ms", "max_ms", "samples_ms", "checksums"])
+for case, samples in times.items():
+    common = checksums[case[:-1]]
+    if len(common) != len(samples):
+        raise ValueError(f"missing samples for {case}")
+    out.writerow([*case, round(statistics.median(samples), 6), min(samples), max(samples),
+                  " ".join(map(str, samples)), " ".join(common.values()) if case[-1] == "main" else ""])

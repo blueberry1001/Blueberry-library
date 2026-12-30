@@ -1,0 +1,59 @@
+"""Compare the repository's existing verify drivers on generated Library Checker data."""
+import csv
+import filecmp
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+
+CASES = [
+    ("point-set-range-composite", "point_set_range_composite", "max_random_00"),
+    ("point-add-range-sum", "point_add_range_sum", "max_random_00"),
+    ("segment-tree-beats", "range_chmin_chmax_add_range_sum", "max_random_00"),
+    ("segment-tree-beats", "range_chmin_chmax_add_range_sum", "issue_1369_log2_00"),
+    ("range-kth-smallest", "range_kth_smallest", "max_random_00"),
+    ("static-range-frequency", "static_range_frequency", "random_00"),
+    ("static-rmq", "staticrmq", "max_random_00"),
+    ("static-rmq", "staticrmq", "small_width_query_00"),
+    ("weighted-wavelet-matrix", "point_add_rectangle_sum", "max_random_00"),
+    ("weighted-wavelet-matrix", "point_add_rectangle_sum", "xy_concentrate_00"),
+]
+
+
+def execute(binary, source, dest, expected):
+    with source.open("rb") as data, dest.open("wb") as result:
+        start = time.perf_counter_ns()
+        with subprocess.Popen([binary], stdin=data, stdout=result) as child:
+            _, status, usage = os.wait4(child.pid, 0)
+            child.returncode = os.waitstatus_to_exitcode(status)
+        elapsed = (time.perf_counter_ns() - start) / 1e6
+    if child.returncode != 0 or not filecmp.cmp(dest, expected, shallow=False):
+        raise RuntimeError(f"{binary} failed on {source}")
+    return round(elapsed, 3), round((usage.ru_utime + usage.ru_stime) * 1000, 3), usage.ru_maxrss
+
+
+def run(compiler, base, problems, work):
+    out = csv.writer(sys.stdout, lineterminator="\n")
+    out.writerow(["driver", "case", "version", "run", "wall_ms", "cpu_ms", "rss_kib"])
+    for driver, problem, case in CASES:
+        for version, root in [("base", base), ("head", ".")]:
+            binary = work / (driver + "-" + version)
+            if not binary.exists():
+                subprocess.run([compiler, "-std=gnu++20", "-O2", "-DNDEBUG", "-I", root,
+                                f"verify/data-structure/{driver}.test.cpp", "-o", binary], check=True)
+        p = problems / "data_structure" / problem
+        for i in range(6):
+            for version in (("head", "base") if i % 2 else ("base", "head")):
+                values = execute(work / (driver + "-" + version), p / "in" / (case + ".in"),
+                                 work / "result", p / "out" / (case + ".out"))
+                if i:
+                    out.writerow([driver, case, version, i, *values])
+                    sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as temp:
+        run(sys.argv[1], sys.argv[2], Path(sys.argv[3]), Path(temp))
