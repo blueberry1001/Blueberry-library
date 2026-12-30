@@ -9,7 +9,6 @@
 
 namespace blueberry {
 
-// Node IDs: -1 = odd root, 0 = empty palindrome, 1..size() = discovered palindromes.
 template <int Alphabet = 26, unsigned char First = 'a'>
 class Eertree {
   static_assert(Alphabet > 0 && static_cast<int>(First) + Alphabet <= 256);
@@ -80,12 +79,13 @@ class Eertree {
   }
   std::vector<long long> count() const {
     std::vector<long long> result(static_cast<std::size_t>(size()) + 1);
-    for (int v = 1; v <= size(); ++v) result[v] = nodes_[v + 1].hits;
-    // A suffix-link destination was always discovered before its source.
-    for (int v = size(); v >= 1; --v) result[nodes_[v + 1].link] += result[v];
+    for (int v = size(); v > 0; --v) {
+      result[v] += nodes_[v + 1].hits;
+      result[nodes_[v + 1].link] += result[v];
+    }
     result[0] = static_cast<long long>(text_.size()) + 1;
     return result;
   }
 };
 
-}  // namespace blueberry
+}

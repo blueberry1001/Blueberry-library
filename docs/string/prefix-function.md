@@ -41,6 +41,7 @@ N=列/本文長、M=パターン長、K=一致数です。接頭辞関数はO(N)
 int main() {
   assert((blueberry::prefix_function(std::string("ababa")) == std::vector<int>{0, 0, 1, 2, 3}));
   assert((blueberry::kmp_search(std::string("ababa"), std::string("aba")) == std::vector<int>{0, 2}));
+  assert((blueberry::kmp_search(std::vector<int>{2, 2, 0, 1}, std::vector<short>{0, 1}) == std::vector<int>{2}));
 }
 ```
 {% endraw %}
@@ -84,6 +85,9 @@ assert((ids == std::vector<int>{0, 1}));
 
 ## 出典・検証 {#出典検証}
 
+- 接頭辞関数では直前の一致長を引き継ぎ、比較が失敗したときだけ短い候補へ移ります。
+  KMP は先頭要素が一致し得る開始位置を探してから接頭辞関数を構築します。
+  残る開始位置が末尾の1か所だけなら直接比較します。
 - [KACTL KMP](https://github.com/kth-competitive-programming/kactl/blob/main/content/strings/KMP.h)（CC0）を調査し区切り不要方式で独立実装。
   公式 AOJ `ALDS1_14_B`（Library Checker ではない）と固定 seed の愚直比較、空文字列・重複・NUL を検証。
   候補比較は `docs/development/sequence-batch-two.md`。

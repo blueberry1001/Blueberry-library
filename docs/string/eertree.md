@@ -225,6 +225,8 @@ assert(copy.size() == 3 && original.size() == 2);
 
 ## 出典・検証 {#出典検証}
 
+- suffix link の行き先は必ず先に発見された回文です。`count()` は ID の降順で、
+  より長い回文から届いた回数に自身が最長 suffix だった回数を足し、link 先へ伝えます。
 - [Rubinchik–Shur, EERTREE](https://arxiv.org/abs/1506.04862)の回文木を独立実装。
 - [Library Checker Eertree](https://judge.yosupo.jp/problem/eertree)で発見順、親、suffix linkと全prefixの最長回文を検証。
 - Fastest調査: [394036](https://judge.yosupo.jp/submission/394036)は疎な子ノードpool、
