@@ -153,3 +153,9 @@ parse/format・構築・操作・メモリを分離する。releaseとassert有�
 
 具体的な測定と着手順は
 [Fastestとの差を縮める方針](docs/development/fastest-performance-plan.md)を参照する。
+
+## 優先度（Tier）と低コスト運用
+
+全ライブラリへ一律に重い高速化・計測ログを積まない。Tier 1（高頻度コア）・Tier 2（準優先）・Tier 3（凍結・ACL互換・低頻度）の判定基準、123件の分類、生ログをgitに大量commitしない方針、および単一トピックPR運用は
+[ライブラリ優先度基準と低コスト高速開発ワークフロー](docs/development/priority-and-workflow.md)に従う。
+Tier 3はバグ修正・警告/互換修正・重大な退行修正に限定し、新規ベンチマークや微小最適化は行わない。
