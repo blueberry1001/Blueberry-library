@@ -35,18 +35,18 @@
 | **Tier 2（準優先）** | たまに重要になり難問の決め手になる実装 | 正しい漸近計算量＋明らかな無駄除去＋TL 余裕確保（目安 50% 未満）。数%単位の深追いはしない | 公式 LC verify（または対応テスト）+ `tests/random/` | 大きな改善・回帰判断時のみ短い要約表を PR 本文か個別 doc へ記載 |
 | **Tier 3（凍結・保守専用）** | 低頻度特化・ACL 互換ラッパー | **原則高速化しない**（バグ修正・警告/互換修正・重大な退行修正のみ） | 既存 compile / verify / test の維持のみ | 新規ベンチマーク・計測ログを追加しない |
 
-## 4. 全 123 公開ライブラリの Tier 分類
+## 4. 全 124 公開ライブラリの Tier 分類
 
-（`.verify-helper/docs/static/_data/libraries.yml` 全 123 件を網羅）
+（`.verify-helper/docs/static/_data/libraries.yml` 全 124 件を網羅）
 
-### Tier 1（最優先・60 件）
+### Tier 1（最優先・61 件）
 
 | 分類 | ヘッダ（`blueberry/` 以下） |
 | --- | --- |
 | `extra-fast/`（11 件） | `extra-fast/affine-sum-segment-tree.hpp`, `extra-fast/bitset.hpp`, `extra-fast/fenwick-tree.hpp`, `extra-fast/formal-power-series.hpp`, `extra-fast/hash-map.hpp`, `extra-fast/implicit-treap.hpp`, `extra-fast/ordered-map.hpp`, `extra-fast/range-add-sum.hpp`, `extra-fast/segment-tree.hpp`, `extra-fast/static-rmq.hpp`, `extra-fast/wavelet-matrix.hpp` |
 | `utility/`（4 件） | `utility/contest-fast-io.hpp`, `utility/contest-helpers.hpp`, `utility/contest-template.hpp`, `utility/fast-io.hpp` |
 | `data-structure/`（20 件） | `data-structure/aggregate-deque.hpp`, `data-structure/aggregate-queue.hpp`, `data-structure/disjoint-sparse-table.hpp`, `data-structure/double-ended-priority-queue.hpp`, `data-structure/dual-segment-tree.hpp`, `data-structure/dynamic-fenwick-tree.hpp`, `data-structure/dynamic-li-chao-tree.hpp`, `data-structure/fast-set.hpp`, `data-structure/implicit-treap.hpp`, `data-structure/li-chao-tree.hpp`, `data-structure/linear-rmq.hpp`, `data-structure/offline-fenwick-tree-2d.hpp`, `data-structure/ordered-multiset.hpp`, `data-structure/ordered-set.hpp`, `data-structure/potential-union-find.hpp`, `data-structure/rollback-union-find.hpp`, `data-structure/segment-tree-beats.hpp`, `data-structure/sparse-table.hpp`, `data-structure/wavelet-matrix.hpp`, `data-structure/weighted-wavelet-matrix.hpp` |
-| `graph/`（12 件） | `graph/centroid-decomposition.hpp`, `graph/cycle-detection.hpp`, `graph/dijkstra.hpp`, `graph/heavy-light-decomposition.hpp`, `graph/hopcroft-karp.hpp`, `graph/linear-lca.hpp`, `graph/low-link.hpp`, `graph/lowest-common-ancestor.hpp`, `graph/minimum-spanning-forest.hpp`, `graph/rerooting.hpp`, `graph/topological-sort.hpp`, `graph/tree-diameter.hpp` |
+| `graph/`（13 件） | `graph/centroid-decomposition.hpp`, `graph/cycle-detection.hpp`, `graph/dijkstra.hpp`, `graph/heavy-light-decomposition.hpp`, `graph/hopcroft-karp.hpp`, `graph/linear-lca.hpp`, `graph/low-link.hpp`, `graph/lowest-common-ancestor.hpp`, `graph/min-cost-flow.hpp`, `graph/minimum-spanning-forest.hpp`, `graph/rerooting.hpp`, `graph/topological-sort.hpp`, `graph/tree-diameter.hpp` |
 | `math/`（9 件） | `math/bitwise-convolution.hpp`, `math/combinations.hpp`, `math/factorize.hpp`, `math/formal-power-series.hpp`, `math/linear-recurrence.hpp`, `math/longest-increasing-subsequence.hpp`, `math/matrix.hpp`, `math/prime-sieve.hpp`, `math/sparse-exp.hpp` |
 | `string/`（4 件） | `string/aho-corasick.hpp`, `string/manacher.hpp`, `string/prefix-function.hpp`, `string/suffix-automaton.hpp` |
 
@@ -68,7 +68,7 @@
 | `graph/`（5 件） | `graph/clique-enumeration.hpp`, `graph/complement-components.hpp`, `graph/count-spanning-trees.hpp`, `graph/dynamic-top-tree.hpp`, `graph/triangle-enumeration.hpp` | 低頻度・特殊用途 |
 | `math/`（5 件） | `math/bell.hpp`, `math/bernoulli.hpp`, `math/montmort.hpp`, `math/partition.hpp`, `math/tetration-mod.hpp` | 低頻度・公式組合せ系 |
 
-合計: Tier 1（60）+ Tier 2（43）+ Tier 3（20）= **123 件**（`libraries.yml` 全件と一致）。
+合計: Tier 1（61）+ Tier 2（43）+ Tier 3（20）= **124 件**（`libraries.yml` 全件と一致）。
 
 ## 5. 低コスト・高速に開発を回すための運用ルール
 

@@ -59,6 +59,7 @@
 #include "blueberry/data-structure/sparse-table.hpp"
 #include "blueberry/data-structure/wavelet-matrix.hpp"
 #include "blueberry/graph/dijkstra.hpp"
+#include "blueberry/graph/min-cost-flow.hpp"
 #include "blueberry/graph/biconnected-components.hpp"
 #include "blueberry/graph/eulerian-trail.hpp"
 #include "blueberry/graph/hopcroft-karp.hpp"

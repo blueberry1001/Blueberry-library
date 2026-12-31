@@ -54,22 +54,21 @@ POPCNTの非対応環境では標準C++のpopcountへ切り替えます。入力
 
 ## 概要・前提 {#概要前提}
 
-- ACLにないデータ構造です。64bitのbit列と32bitの累積popcountを1つのblockにし、全段を連続領域に置きます。
-  一般的な64bit環境ではblockはpadding込みで16byteです。通常版の分離配列よりメタデータの量は増えます。値辞書のvectorは入力サイズ分の容量を持ち得るため、保持メモリのO(N)項を含めています。
-- 値域の幅 `max(a)-min(a)` がN未満なら既存のpartition bufferを順位表へ再利用し、穴を詰めて圧縮します。
+- ACLにないデータ構造です。64bitのbit列と32bit累積popcountを16byteのblockにまとめ、全段を連続領域に置きます（A/B実測で40byte superblockより `batch`/`freq` が高速）。値辞書のvectorは入力サイズ分の容量を持ち得るため、保持メモリのO(N)項を含めています。
+- 値域の幅 `max(a)-min(a)` がN未満なら既存のpartition bufferを順位表へ再利用し、穴を詰めて圧縮します。連続値域や狭い値域では O(1) の `lower()` 辞書引きも備えます。
   この経路はO(N)で、別の値域用allocationはありません。値域が広いときは元位置を値順に並べ、順位を元位置へ書き戻します。
-  小配列では比較sort、それ以外ではunsigned型で最小値との差を取り、必要な8bit桁だけradix分配します。
+  小配列では比較sort、32bit幅に収まる `N>=16384` では2パス16bit radix分配、それ以外では8bit桁ごとのradix分配を使います。
 - radixのbucket初期化が小さい全幅入力で支配的になるため、N<64またはNが必要桁数の128倍未満なら比較sortを選びます。各要素の二分探索を省き、2本の位置配列を段構築のpartition bufferに再利用します。
-- bit列と累積個数は64要素ずつまとめて構築し、最後の段では後続処理に不要なpartitionを行いません。
+- bit列は対応CPUでAVX2を用いて64要素ずつパックし、分配は分岐を減らした2バッファ方式を使います。最後の段では後続処理に不要なpartitionを行いません。
 - 圧縮時の差分はunsignedのmodulo演算、段構築は圧縮後の非負整数のビット操作です。符号付きoverflowを起こさず、符号付き最小値・最大値や重複も同じ順序で扱います。
 - 型のbit幅を8で割って切り上げた数をBとすると、radix部分はO(BN)、比較sortはO(N log(N+1))です。標準整数型のBを定数とすれば、上記の構築上界を満たします。
-- Tの比較・コピーと64bit popcountをO(1)とします。GCC/Clangのx86-64では実行CPUのPOPCNT対応を検出します。
-  対応時はGNU inline asmで `popcnt` を使い、Intel/AT&T両dialectを扱います。対象CPUの指定は不要です。
+- Tの比較・コピーと64bit popcountをO(1)とします。GCC/Clangのx86-64では実行CPUのBMI2・POPCNT・AVX2対応を検出します。
+  BMI2+POPCNT対応時は `bzhi` + `popcnt`、POPCNTのみ対応時は `popcnt` のGNU inline asm（Intel/AT&T両dialect）を使います。`kth_smallest_batch` はL1キャッシュ内に収まる256件タイルでAVX2 8並列を実行します。対象CPUの指定は不要です。
   `use_popcnt=false` や他環境では `std::popcount` を使います。コンパイラ全体に `-march=native` を指定した場合は、
   この標準C++経路にもPOPCNT等が生成され得ます。CPU機能は実行中に変わらないことを前提とします。
   `BLUEBERRY_EXTRA_FAST_FORCE_SCALAR` を定義すると明示的なPOPCNTを無効にし、`popcnt_available()` もfalseになります。
   これはコンパイラの自動命令生成を禁止するものではありません。設定マクロは全翻訳単位で統一してください。
-- 範囲外引数は契約違反で、debug buildではassertです。公開フィールドはありません。
+- 範囲外引数は契約違反です。公開フィールドはありません。
 - 暗黙のコピーは独立した配列を所有します。ムーブ元には破棄・再代入のみ行ってください。取得結果は値を返し、参照の無効化はありません。
   M=max(1,N+L ceil((N+1)/64))、Vは代入前の代入先の保持要素数です。
   コピー元が保持していた未使用容量をコピー後に引き継ぐとは限りません。ムーブはその容量も引き継ぎます。
