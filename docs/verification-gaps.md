@@ -107,6 +107,7 @@
 [blueberry/data-structure/binary-trie.hpp](../blueberry/data-structure/binary-trie.hpp) — **専用verifyドライバあり**
 
 - 専用ドライバ: [verify/data-structure/binary-trie.test.cpp](../verify/data-structure/binary-trie.test.cpp) / [問題](https://judge.yosupo.jp/problem/set_xor_min)
+- 関連ローカルテスト: [tests/random/binary-trie.cpp](../tests/random/binary-trie.cpp)
 - 関連ローカルテスト: [tests/random/operation-structures.cpp](../tests/random/operation-structures.cpp)
 
 ## Disjoint Set Union
@@ -186,9 +187,7 @@
 [blueberry/data-structure/fenwick-tree.hpp](../blueberry/data-structure/fenwick-tree.hpp) — **専用verifyドライバあり**
 
 - 専用ドライバ: [verify/data-structure/point-add-range-sum.test.cpp](../verify/data-structure/point-add-range-sum.test.cpp) / [問題](https://judge.yosupo.jp/problem/point_add_range_sum)
-- 間接利用: [verify/data-structure/weighted-wavelet-matrix.test.cpp](../verify/data-structure/weighted-wavelet-matrix.test.cpp) / [問題](https://judge.yosupo.jp/problem/point_add_rectangle_sum)
 - 関連ローカルテスト: [tests/data_structure_random_test.cpp](../tests/data_structure_random_test.cpp)
-- 関連ローカルテスト: [tests/random/weighted-wavelet-matrix.cpp](../tests/random/weighted-wavelet-matrix.cpp)
 
 ## Implicit Treap
 
@@ -594,6 +593,13 @@
 - 専用ドライバ: [verify/graph/maximum-independent-set.test.cpp](../verify/graph/maximum-independent-set.test.cpp) / [問題](https://judge.yosupo.jp/problem/maximum_independent_set)
 - 関連ローカルテスト: [tests/random/graph-batch-four.cpp](../tests/random/graph-batch-four.cpp)
 - 関連ローカルテスト: [tests/random/maximum-independent-set-branch.cpp](../tests/random/maximum-independent-set-branch.cpp)
+
+## Min-Cost Flow
+
+[blueberry/graph/min-cost-flow.hpp](../blueberry/graph/min-cost-flow.hpp) — **専用verifyドライバあり**
+
+- 専用ドライバ: [verify/graph/min-cost-b-flow.test.cpp](../verify/graph/min-cost-b-flow.test.cpp) / [問題](https://judge.yosupo.jp/problem/min_cost_b_flow)
+- 関連ローカルテスト: [tests/random/min-cost-flow.cpp](../tests/random/min-cost-flow.cpp)
 
 ## Minimum Spanning Forest
 

@@ -23,8 +23,8 @@
   ],
   "total": 253,
   "counts": {
-    "missing": 127,
-    "verify": 118,
+    "missing": 126,
+    "verify": 119,
     "driver": 1,
     "acl": 7
   },
@@ -372,10 +372,6 @@
         {
           "path": "blueberry/data-structure/dynamic-fenwick-tree-2d.hpp",
           "name": "Dynamic Fenwick Tree 2D"
-        },
-        {
-          "path": "blueberry/data-structure/fenwick-tree.hpp",
-          "name": "Fenwick Tree"
         },
         {
           "path": "blueberry/data-structure/kd-tree.hpp",
@@ -1476,10 +1472,17 @@
       "title": "Minimum Cost b-flow",
       "category": "Graph",
       "url": "https://judge.yosupo.jp/problem/min_cost_b_flow",
-      "status": "missing",
-      "label": "未対応",
-      "headers": [],
-      "verifies": [],
+      "status": "verify",
+      "label": "実装＋verifyあり",
+      "headers": [
+        {
+          "path": "blueberry/graph/min-cost-flow.hpp",
+          "name": "Min-Cost Flow"
+        }
+      ],
+      "verifies": [
+        "verify/graph/min-cost-b-flow.test.cpp"
+      ],
       "ignored_verifies": [],
       "note": "",
       "external_url": ""
