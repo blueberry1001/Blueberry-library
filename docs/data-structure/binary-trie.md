@@ -9,7 +9,7 @@ documentation_of: //blueberry/data-structure/binary-trie.hpp
 
 固定bit長の符号なし整数の多重集合です。`BinaryTrie<UInt, Bits>` は重複込みの順位・k番目・最小XORを扱います。値と問合せ値は `[0, 2^Bits)`。`xor_min(x)` は格納要素ではなく **min(x xor a[i])の値** を返します。
 
-Nは重複を含む要素数、B=Bits、Hはclear以降のpool slot数の最大値です。問合せは最悪O(B)、insert/eraseは償却O(B)、単発最悪O(H+B)。メモリはO(H)=O(1+B·Dmax)で、Dmaxは過去最大の異なる値の数です。
+Nは重複を含む要素数、Dmaxは過去最大の異なる値の数、L=ceil(Bits/4)、Hはclear以降のpool slot数の最大値です。問合せは最悪O(L)、insert/eraseは償却O(L)、単発最悪O(H+L)。メモリはO(1+H)=O(1+Dmax)です。
 
 ## 操作一覧
 
@@ -18,12 +18,12 @@ Nは重複を含む要素数、B=Bits、Hはclear以降のpool slot数の最大�
 | [`BinaryTrie<UInt,`](#construct) | O(1) |
 | [`tree.size`](#size) | O(1) |
 | [`tree.empty`](#empty) | O(1) |
-| [`tree.insert`](#insert) | 償却 O(B) |
-| [`tree.erase`](#erase) | 償却 O(B) |
-| [`tree.count`](#count) | O(B) |
-| [`tree.rank`](#rank) | O(B) |
-| [`tree.kth`](#kth) | O(B) |
-| [`tree.xor_min`](#xor-min) | O(B) |
+| [`tree.insert`](#insert) | 償却 O(L) |
+| [`tree.erase`](#erase) | 償却 O(L) |
+| [`tree.count`](#count) | O(L) |
+| [`tree.rank`](#rank) | O(L) |
+| [`tree.kth`](#kth) | O(L) |
+| [`tree.xor_min`](#xor-min) | O(L) |
 | [`tree.clear`](#clear) | O(H) |
 
 <details class="extra-operations" markdown="1">
@@ -47,12 +47,13 @@ Nは重複を含む要素数、B=Bits、Hはclear以降のpool slot数の最大�
 ## 概要・前提 {#概要前提}
 
 - ACLに対応する構造はありません。既定のUIntはuint32_t、BitsはUIntの値bit数です。UIntはbool以外の符号なし整数型で、`1 <= Bits <= UIntの値bit数` が必要です。
-- `N <= INT_MAX`、ノード数 `<= INT_MAX` が必要です。ノードには子2個と個数をintで持ちます。
+- `N <= INT_MAX`、ノード数 `<= INT_MAX` が必要です。ノードプール添字と個数をintで持ちます。
+- 内部表現は 4bit（16分木）の経路圧縮 Radix Trie です。葉を親スロット内に直接埋め込み、要素数 0・1 種類ではノード確保を行いません。`xor_min` は 16bit マスクの XOR 置換（`perm16`）と `std::countr_zero` を用い、`rank` / `kth` の 16 要素走査は実行 CPU が AVX2 対応かつ `BLUEBERRY_EXTRA_FAST_FORCE_SCALAR` 未定義時に AVX2 命令へディスパッチします。
 - Bitsが型の全幅と等しくても、幅と同じbit数のshiftは行いません。
-- 削除された経路を再利用し、重複挿入は新しい経路を作りません。clearは容量も解放します。free-listの拡張によりeraseでも再確保が起こり得ます。
+- 削除は 1 パスで行い、子が 1 つだけ残った内部ノードは自動縮約して再利用プールへ戻します。重複挿入は新しいノードを作りません。clearは容量も解放します。free-listの拡張によりeraseでも再確保が起こり得ます。
 - size/emptyはO(1)。eraseは同じ値を1個だけ削除し、存在しなければfalseです。
 - 所有権はvector内で完結し、コピーは独立、移動元は空で再利用可能です。返り値は所有値で内部参照を公開しません。
-- 再帰はなく、eraseの一時経路はO(B)。allocation例外後の強い例外保証は提供しません。範囲違反はassertの前提条件です。
+- 再帰はなく、eraseの一時経路はO(L)。allocation例外後の強い例外保証は提供しません。範囲違反は呼び出し側が守る前提条件です。
 
 </details>
 
@@ -201,7 +202,7 @@ if (tree.empty()) assert(tree.size() == 0);
 </details>
 
 <details class="api-operation" id="insert" markdown="1">
-<summary><code>void tree.insert(UInt x)</code> — 償却 O(B)</summary>
+<summary><code>void tree.insert(UInt x)</code> — 償却 O(L)</summary>
 
 xを1個挿入します。同じ値も重複して数えます。
 
@@ -211,12 +212,12 @@ tree.insert(7); tree.insert(7);
 ```
 {% endraw %}
 
-注意点: Nとノード数はINT_MAX以下。単発最悪O(H+B)。
+注意点: Nとノード数はINT_MAX以下。単発最悪O(H+L)。
 
 </details>
 
 <details class="api-operation" id="erase" markdown="1">
-<summary><code>bool tree.erase(UInt x)</code> — 償却 O(B)</summary>
+<summary><code>bool tree.erase(UInt x)</code> — 償却 O(L)</summary>
 
 xを1個削除できればtrue、存在しなければfalseです。
 
@@ -227,12 +228,12 @@ bool removed = tree.erase(7);
 ```
 {% endraw %}
 
-注意点: 最後の1個が消えると不要な経路を再利用候補に戻します。単発最悪O(H+B)。
+注意点: 最後の1個が消えると不要なノードを縮約して再利用候補に戻します。単発最悪O(H+L)。
 
 </details>
 
 <details class="api-operation" id="count" markdown="1">
-<summary><code>int tree.count(UInt x) const</code> — O(B)</summary>
+<summary><code>int tree.count(UInt x) const</code> — O(L)</summary>
 
 xと等しい要素の個数を返します。
 
@@ -248,7 +249,7 @@ auto copies = tree.count(7);
 </details>
 
 <details class="api-operation" id="rank" markdown="1">
-<summary><code>int tree.rank(UInt x) const</code> — O(B)</summary>
+<summary><code>int tree.rank(UInt x) const</code> — O(L)</summary>
 
 xより小さい値の個数を重複込みで返します。
 
@@ -263,7 +264,7 @@ assert(tree.rank(0) == 0);
 </details>
 
 <details class="api-operation" id="kth" markdown="1">
-<summary><code>optional&lt;UInt&gt; tree.kth(int k) const</code> — O(B)</summary>
+<summary><code>optional&lt;UInt&gt; tree.kth(int k) const</code> — O(L)</summary>
 
 昇順で0-indexのk番目を返します。
 
@@ -278,7 +279,7 @@ assert(!tree.kth(-1));
 </details>
 
 <details class="api-operation" id="xor-min" markdown="1">
-<summary><code>optional&lt;UInt&gt; tree.xor_min(UInt x) const</code> — O(B)</summary>
+<summary><code>optional&lt;UInt&gt; tree.xor_min(UInt x) const</code> — O(L)</summary>
 
 xとのXORが最小となるXOR値を返します。
 
