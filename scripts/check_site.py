@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Static regression checks against Jekyll output (no browser required)."""
 import json
+import yaml
 import html
 from pathlib import Path
 import re
@@ -12,7 +13,7 @@ from verify_with_metrics import validate_plan_against_repository, validate_publi
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / ".build/site"
-home = (SITE / "index.html").read_text()
+home = (SITE / "index.html").read_text(encoding="utf-8")
 # Every page using the shared head must initialize the existing GA4 stream once.
 for page in SITE.rglob("*.html"):
     content = page.read_text(encoding="utf-8")
@@ -30,7 +31,7 @@ assert 'C++20・ヘッダオンリーの競技プログラミング用ライブ�
 assert '標準機能はACLを優先してください。検証コードは' not in home
 assert '<label for="library-search" class="visually-hidden">ライブラリを検索</label>' in home
 assert 'class="site-license"' in home and '>CC0 1.0</a>' in home
-assert 'CC0 1.0 Universal' in (ROOT / 'LICENSE').read_text()
+assert 'CC0 1.0 Universal' in (ROOT / 'LICENSE').read_text(encoding="utf-8")
 assert 'class="site-nav"' in home
 nav = re.search(r'<nav class="site-nav".*?</nav>', home, re.S)[0]
 assert '/library-checker.html' in nav.split('<details', 1)[0], "LC coverage needs a direct navigation link"
@@ -50,21 +51,21 @@ assert 'data-catalog-choice=""' in home, "All categories must remain selectable"
 assert 'data-catalog-choice="algebra"' not in home, "Empty compatibility category leaked onto homepage"
 assert not any(href.endswith('/blueberry/algebra/monoids.hpp.html') for href in home_links), (
     "Compatibility monoids belong on the monoid page")
-catalog_script = (SITE / "assets/js/docs.js").read_text()
+catalog_script = (SITE / "assets/js/docs.js").read_text(encoding="utf-8")
 original = (ROOT / '.verify-helper/docs/static/assets/code/blueberrytemplate.h').read_bytes()
 assert (SITE / 'assets/code/blueberrytemplate.h').read_bytes() == original, "Original template download changed bytes"
-template_page = (SITE / 'blueberrytemplate.html').read_text()
+template_page = (SITE / 'blueberrytemplate.html').read_text(encoding="utf-8")
 original_code = re.search(r'<code\b[^>]*id="original-template-code"[^>]*>(.*?)</code>', template_page, re.S)
 assert original_code and html.unescape(original_code[1]).encode('utf-8') == original, "Original template copy changed bytes"
 assert '/Blueberry-library/blueberrytemplate.html' in home, "Missing original template entry"
-assert '/Blueberry-library/blueberrytemplate.html' in (SITE / 'categories/utility.html').read_text()
+assert '/Blueberry-library/blueberrytemplate.html' in (SITE / 'categories/utility.html').read_text(encoding="utf-8")
 assert 'event.preventDefault()' in catalog_script and 'choice.dataset.catalogChoice' in catalog_script, (
     "Category selection must filter the catalog without navigating away")
 categories = ("data-structure", "graph", "math", "string", "utility")
 for category in categories:
     assert f"/Blueberry-library/categories/{category}.html" in home
     assert f'data-catalog-choice="{category}"' in home, (category, "missing same-page category choice")
-    content = (SITE / "categories" / f"{category}.html").read_text()
+    content = (SITE / "categories" / f"{category}.html").read_text(encoding="utf-8")
     assert "収録ライブラリ" in content and f"/blueberry/{category}/" in content
     assert 'data-catalog-search' in content, (category, "missing catalog search")
 for page in ("guide.html", "comparisons.html", "benchmarks.html", "assets/js/docs.js", "assets/css/custom.css"):
@@ -72,18 +73,18 @@ for page in ("guide.html", "comparisons.html", "benchmarks.html", "assets/js/doc
 assert not (SITE / 'migration.html').exists(), "Retired migration page must not survive an incremental build"
 assert '/migration.html' not in nav
 assert '/comparisons.html' in nav.split('<details', 1)[1], "Comparisons belong in the reference menu"
-guide = (SITE / 'guide.html').read_text()
+guide = (SITE / 'guide.html').read_text(encoding="utf-8")
 guide_sections = re.findall(r'<h2\b[^>]*>(.*?)</h2>', guide, re.S)
 assert guide_sections[0] == '必要な機能を探す' and guide_sections[-1] == 'ローカルで使用したい場合'
 for retired_copy in ('検索とキーボード操作', '開発・検証する', '旧ヘッダ', '参照を返すAPI', '経路圧縮'):
     assert retired_copy not in guide, retired_copy
 
 # Discovery pages must remain usable without JavaScript and have live targets.
-operations = (SITE / "operations.html").read_text()
-coverage = (SITE / "library-checker.html").read_text()
+operations = (SITE / "operations.html").read_text(encoding="utf-8")
+coverage = (SITE / "library-checker.html").read_text(encoding="utf-8")
 for retired_copy in ('「verifyあり」は検証コードがある問題です。', '対応状況・データの出典', '開発時の更新方法'):
     assert retired_copy not in coverage, retired_copy
-inventory = json.loads((ROOT / ".verify-helper/docs/static/_data/library_checker.json").read_text())
+inventory = json.loads((ROOT / ".verify-helper/docs/static/_data/library_checker.json").read_text(encoding="utf-8"))
 for content, prefix in ((operations, "operation"), (coverage, "coverage")):
     # Kramdown serializes valueless HTML attributes as attr="".
     for suffix in ("controls", "empty"):
@@ -102,14 +103,14 @@ for content in (operations, coverage):
 for page in ("operations.html", "library-checker.html"):
     assert f'/Blueberry-library/{page}' in home, (page, "missing home navigation")
 
-monoids = (SITE / "monoids.html").read_text()
+monoids = (SITE / "monoids.html").read_text(encoding="utf-8")
 assert '/Blueberry-library/monoids.html' in home
 assert 'data-catalog-search' in monoids and 'aria-live="polite"' in monoids
 assert not re.search(r'<article\b[^>]*data-library[^>]*\bhidden\b', monoids)
 assert 'JavaScript' in monoids and '共通の使い方' in monoids
 for retired_copy in ('葉と空区間は別', '中間積まで型に収まることが前提です。', '演算が定数時間でない場合はその費用を掛けます。'):
     assert retired_copy not in monoids, retired_copy
-recipes = json.loads((ROOT / '.verify-helper/docs/static/_data/monoids.yml').read_text())
+recipes = yaml.safe_load((ROOT / '.verify-helper/docs/static/_data/monoids.yml').read_text(encoding="utf-8"))
 assert '<body class="monoid-page">' in monoids and 'class="monoid-columns"' in monoids
 assert re.findall(r'<article\b[^>]*data-library[^>]*\bid="([^"]+)"', monoids) == [recipe['id'] for recipe in recipes if recipe.get('code')], (
     "Render the curated monoid order before JavaScript filtering")
@@ -141,7 +142,7 @@ for obsolete in ("ConvexHulltrick.hpp", "DynamicFenwickTree2D.hpp", "implicit_tr
     assert not (SITE / "blueberry" / f"{obsolete}.html").exists(), (obsolete, "stale generated page")
     assert not any(f'/blueberry/{obsolete}.html' in href for href in home_links), obsolete
 
-headers = re.findall(r"^  path: (.+)$", (ROOT / ".verify-helper/docs/static/_data/libraries.yml").read_text(), re.M)
+headers = re.findall(r"^  path: (.+)$", (ROOT / ".verify-helper/docs/static/_data/libraries.yml").read_text(encoding="utf-8"), re.M)
 from library_checker_coverage import read_catalog
 ordinary_headers = set(read_catalog(ROOT, include_extra_fast=False))
 extra_fast_headers = set(headers) - ordinary_headers
@@ -152,17 +153,17 @@ assert all('class="catalog-category"' in row for row in catalog_rows), "Show eac
 assert len(catalog_rows) == len(ordinary_headers), "Search catalog must contain every ordinary header exactly once"
 for header in ordinary_headers:
     assert sum(f'/{header}.html' in row for row in catalog_rows) == 1, (header, "missing or duplicate search result")
-extra_fast = (SITE / 'extra-fast.html').read_text()
+extra_fast = (SITE / 'extra-fast.html').read_text(encoding="utf-8")
 assert '>さらに高速なライブラリ</a>' in nav.split('<details', 1)[1]
 assert '/extra-fast.html' not in nav.split('<details', 1)[0], "Specialized entry belongs in the reference dropdown"
 extra_rows = re.findall(r'<tr data-library\b[^>]*>.*?</tr>', extra_fast, re.S)
 assert len(extra_rows) == len(extra_fast_headers)
-benchmarks = (SITE / 'benchmarks.html').read_text()
+benchmarks = (SITE / 'benchmarks.html').read_text(encoding="utf-8")
 assert not re.search(r'href="[^"]*/verify/extra-fast/', benchmarks), "Specialized measurements leaked into ordinary discovery"
 for header in extra_fast_headers:
     assert sum(f'/{header}.html' in row for row in extra_rows) == 1
-    for public_page in [home, operations, coverage, (SITE / 'verification-gaps.html').read_text(),
-                        *((SITE / 'categories' / f'{category}.html').read_text() for category in categories)]:
+    for public_page in [home, operations, coverage, (SITE / 'verification-gaps.html').read_text(encoding="utf-8"),
+                        *((SITE / 'categories' / f'{category}.html').read_text(encoding="utf-8") for category in categories)]:
         assert f'/{header}.html' not in public_page, (header, "Specialized API leaked into ordinary discovery")
 assert not re.search(r'<tr data-library\b[^>]*\bhidden\b', extra_fast), "Specialized catalog must work without JavaScript"
 assert not re.search(r'<tr data-library\b[^>]*\bhidden\b', home), "Catalog must work without JavaScript"
@@ -170,7 +171,7 @@ compatibility_monoids = SITE / 'blueberry/algebra/monoids.hpp.html'
 assert compatibility_monoids.is_file(), "Removing a catalog entry must preserve its supported source page"
 assert (SITE / 'blueberry/all.hpp.html').is_file(), "The umbrella include page must remain available"
 for header in [*headers, 'blueberry/algebra/monoids.hpp']:
-    content = (SITE / f"{header}.html").read_text()
+    content = (SITE / f"{header}.html").read_text(encoding="utf-8")
     # Hand-written API prose is rendered under the header URL, not docs/*.md.
     # Validate its cross-links as well as helper-generated dependency links.
     for href in re.findall(r'href="([^"]+)"', content):
@@ -221,7 +222,7 @@ for header in [*headers, 'blueberry/algebra/monoids.hpp']:
     assert '<ul>' in notes[0][1], (header, "Render common supplemental contracts as a list")
     premise_id = '使い方前提' if header == 'blueberry/algebra/monoids.hpp' else '概要前提'
     assert f'id="{premise_id}"' in notes[0][1], (header, "Preserve the premise deep link inside its notes")
-    document = (ROOT / ('docs/' + header.removeprefix('blueberry/').removesuffix('.hpp') + '.md')).read_text()
+    document = (ROOT / ('docs/' + header.removeprefix('blueberry/').removesuffix('.hpp') + '.md')).read_text(encoding="utf-8")
     for anchor in re.findall(r'^#{2,3} .* \{#([^}]+)\}$', document, re.M):
         assert content.count(f'id="{anchor}"') == 1, (header, anchor, "Preserve each pinned notes anchor exactly once")
     api_operations = re.findall(r'<details\b[^>]*class="api-operation"[^>]*>(.*?)</details>', content, re.S)
@@ -248,42 +249,41 @@ for header in [*headers, 'blueberry/algebra/monoids.hpp']:
 # Every direct library include in a verify has an inline, nonempty source example.
 for source in (ROOT / "verify").rglob("*.test.cpp"):
     path = source.relative_to(ROOT).as_posix()
-    verify_page = (SITE / f"{path}.html").read_text()
+    verify_page = (SITE / f"{path}.html").read_text(encoding="utf-8")
     assert 'data-source-viewer' in verify_page, path
     assert 'data-source-toggle' in verify_page and '>Bundle</button>' in verify_page, path
     assert '<details class="bundled-source"' not in verify_page, path
     assert 'id="unbundled"' in verify_page and 'id="bundled-source"' in verify_page, path
     if '/extra-fast/' in path:
         for ordinary_header in ordinary_headers:
-            ordinary_page = (SITE / f'{ordinary_header}.html').read_text()
+            ordinary_page = (SITE / f'{ordinary_header}.html').read_text(encoding="utf-8")
             assert f'/{path}.html' not in ordinary_page, (ordinary_header, path, "Specialized verify leaked through dependency graph")
-    includes = re.findall(r'#include "(blueberry/[^"\n]+)"', source.read_text())
+    includes = re.findall(r'#include "(blueberry/[^"\n]+)"', source.read_text(encoding="utf-8"))
     for header in includes:
         if '/extra-fast/' in path and header not in extra_fast_headers:
             continue  # Shared dependencies do not advertise specialized experiments.
-        content = (SITE / f"{header}.html").read_text()
+        content = (SITE / f"{header}.html").read_text(encoding="utf-8")
         match = re.search(r'<details[^>]*data-verify="' + re.escape(path) + r'"[^>]*>(.*?)</details>', content, re.S)
         assert match, (header, path, "missing related verify")
         assert '<code' in match[1] and 'PROBLEM' in match[1], (header, path, "empty source")
         assert f'/Blueberry-library/{path}.html' in match[1], (header, "missing verify link")
 
 # Comparison help must be reachable both from recommendations and each API page.
-import yaml
-comparisons = yaml.safe_load((ROOT / ".verify-helper/docs/static/_data/comparisons.yml").read_text())
-comparison_page = (SITE / 'comparisons.html').read_text()
+comparisons = yaml.safe_load((ROOT / ".verify-helper/docs/static/_data/comparisons.yml").read_text(encoding="utf-8"))
+comparison_page = (SITE / 'comparisons.html').read_text(encoding="utf-8")
 assert 'id="comparison-guide"' not in operations and 'class="library-comparison"' not in operations
 for family in comparisons:
     identifier = f'comparison-{family["id"]}'
     assert comparison_page.count(f'id="{identifier}"') == 1, identifier
     assert f'href="/Blueberry-library/comparisons.html#{identifier}"' in operations, (identifier, "no recommendation links")
     for header in family["headers"]:
-        assert f'id="{identifier}"' in (SITE / f"{header}.html").read_text(), header
+        assert f'id="{identifier}"' in (SITE / f"{header}.html").read_text(encoding="utf-8"), header
 assert "__BASEURL__" not in comparison_page
 assert "U√N + Q" in comparison_page and "速度の分岐点ではありません" in comparison_page
 for href in re.findall(r'href="(/Blueberry-library/[^"#]*\.html)"', comparison_page):
     assert (SITE / href.removeprefix('/Blueberry-library/')).is_file(), ("comparisons", href)
-gap_page = (SITE / "verification-gaps.html").read_text()
-evidence = json.loads((ROOT / ".verify-helper/docs/static/_data/library_verification.json").read_text())
+gap_page = (SITE / "verification-gaps.html").read_text(encoding="utf-8")
+evidence = json.loads((ROOT / ".verify-helper/docs/static/_data/library_verification.json").read_text(encoding="utf-8"))
 assert {row["path"] for row in evidence["libraries"]} == ordinary_headers
 for row in evidence["libraries"]:
     assert f'/{row["path"]}.html' in gap_page, row["path"]
@@ -297,16 +297,16 @@ if "--without-metrics" in sys.argv[1:]:
 from verification_state import load_state, valid_successes
 
 revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-verification_state = json.loads((SITE / "assets/verification-state.json").read_text())
+verification_state = json.loads((SITE / "assets/verification-state.json").read_text(encoding="utf-8"))
 assert verification_state.get("schema") == 1 and verification_state.get("revision") == revision
 saved_successes = valid_successes(load_state(ROOT / ".verification/state.json"), ROOT)
 assert verification_state.get("records") == saved_successes, "Published AC must match unchanged source/dependency fingerprints"
 expected = {p.relative_to(ROOT).as_posix() for p in (ROOT / "verify").rglob("*.test.cpp")}
 assert expected <= set(saved_successes), "Publication must retain valid AC evidence for every verifier, including unselected ones"
-metrics = json.loads((SITE / "assets/verification-metrics.json").read_text())
+metrics = json.loads((SITE / "assets/verification-metrics.json").read_text(encoding="utf-8"))
 currently_passed = {row["path"] for row in metrics["results"] if row["status"] == "passed"}
 for path, record in saved_successes.items():
-    content = (SITE / f"{path}.html").read_text()
+    content = (SITE / f"{path}.html").read_text(encoding="utf-8")
     assert 'data-verification-status="TEST_ACCEPTED"' in content, (path, "Valid historical AC was lost")
     assert f'data-saved-verification="{path}"' in content, (path, "Missing saved verification provenance")
     assert record["verified_at"] in content and record["verified_revision"] in content, (path, "Missing actual verified time/revision")
@@ -318,7 +318,7 @@ selected = validate_publication_report(metrics, expected, revision)
 if metrics.get("selection") is not None:
     validate_plan_against_repository(metrics["selection"], ROOT)
 for row in metrics["results"]:
-    content = (SITE / f"{row['path']}.html").read_text()
+    content = (SITE / f"{row['path']}.html").read_text(encoding="utf-8")
     assert "このverifyの実行時間" in content
     assert metrics["generated_at"] in content, "Missing measured data on verify page"
     if row["status"] == "not_selected":
@@ -327,7 +327,7 @@ for row in metrics["results"]:
         assert 'data-verification-status="TEST_ACCEPTED"' in content, (
             row["path"], "Successful measurement must render an accepted verification heading")
 for header in headers:
-    content = (SITE / f"{header}.html").read_text()
+    content = (SITE / f"{header}.html").read_text(encoding="utf-8")
     assert not re.search(r'data-verification-status="LIBRARY_(?:ALL|SOME)_WA"', content), (
         header, "Published source-valid AC must not render a failed library heading")
 print(f"PASS: {len(categories)} categories, {len(headers)} API pages, {len(selected)} measured verifies, "

@@ -1,0 +1,76 @@
+import csv
+from decimal import Decimal
+from itertools import product
+from pathlib import Path
+from statistics import median
+import ast
+import sys
+
+
+def require(cond, why):
+    if not cond:
+        raise ValueError(why)
+
+
+def workloads(synthetic):
+    if synthetic:
+        source = Path(__file__).with_name("run.py.txt").read_text()
+        rows = next(ast.literal_eval(stmt.value) for stmt in ast.parse(source).body
+                    if isinstance(stmt, ast.Assign) and stmt.targets[0].id == "cases")
+        return [(mode, str(n), str(q)) for mode, n, q in rows]
+    source = Path(__file__).with_name("official.py.txt").read_text()
+    rows = next(ast.literal_eval(stmt.iter) for stmt in ast.walk(ast.parse(source))
+                if isinstance(stmt, ast.For) and isinstance(stmt.target, ast.Tuple)
+                and stmt.target.elts[0].id == "driver")
+    return [(folder, name) for _, folder, names in rows for name in names]
+
+
+def report(file, repeats, synthetic):
+    cases = workloads(synthetic)
+    runs, versions = range(1, repeats + 1), ("main", "head")
+    samples = {}
+    with open(file) as f:
+        for row in csv.DictReader(f):
+            case = (row["mode"], row["n"], row["q"]) if synthetic else (row["problem"], row["case"])
+            key = (case, int(row["run"]), row["version"])
+            require(key not in samples, f"duplicate {key}")
+            if synthetic:
+                build, ops = Decimal(row["build_ms"]), Decimal(row["op_ms"])
+                require(build >= 0 and ops >= 0 and 0 <= int(row["checksum"]) < 2**64, row)
+                elapsed = build + ops
+            else:
+                require(0 < Decimal(row["wall_ms"]) < Decimal("Infinity"), row)
+                elapsed = Decimal(row["cpu_ms"])
+            require(0 < elapsed < Decimal("Infinity") and int(row["rss_kib"]) > 0, row)
+            samples[key] = (elapsed, int(row["rss_kib"]), row.get("checksum"))
+    require(samples.keys() == set(product(cases, runs, versions)), "unexpected or missing sample")
+    for case, i in product(cases, runs):
+        require(samples[case, i, "main"][2] == samples[case, i, "head"][2], (case, i))
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerow(["case", "main_ms", "min_ms", "max_ms", "head_ms", "min_head_ms", "max_head_ms",
+                     "change_percent", "wins", "main_peak_kib", "head_peak_kib"])
+
+    def emit(label, group):
+        def collect(ver):
+            return [sum(samples[c, i, ver][0] for c in group) for i in runs]
+
+        def peak(ver):
+            return median([max(samples[c, i, ver][1] for c in group) for i in runs])
+
+        a, b = map(collect, versions)
+        writer.writerow([label, median(a), min(a), max(a), median(b), min(b), max(b),
+                         round((median(b) / median(a) - 1) * 100, 2),
+                         sum(y < x for x, y in zip(a, b)), peak("main"), peak("head")])
+
+    for case in cases:
+        emit("/".join(case), [case])
+    if not synthetic:
+        for name in sorted({c[0] for c in cases}):
+            emit(name, [c for c in cases if c[0] == name])
+        emit("all", cases)
+
+
+if __name__ == "__main__":
+    path, n, *args = sys.argv[1:]
+    require(args in ([], ["--synthetic"]) and int(n) > 0, "CSV REPEATS [--synthetic]")
+    report(path, int(n), bool(args))

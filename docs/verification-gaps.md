@@ -131,6 +131,7 @@
 
 - 専用ドライバ: [verify/data-structure/double-ended-priority-queue.test.cpp](../verify/data-structure/double-ended-priority-queue.test.cpp) / [問題](https://judge.yosupo.jp/problem/double_ended_priority_queue)
 - 関連ローカルテスト: [tests/random/specialized-structures.cpp](../tests/random/specialized-structures.cpp)
+- 関連ローカルテスト: [tests/random/stateful-comparator-move.cpp](../tests/random/stateful-comparator-move.cpp)
 
 ## Dual Segment Tree
 
@@ -146,6 +147,7 @@
 
 - 専用ドライバ: [verify/data-structure/dynamic-point-add-rectangle-sum.test.cpp](../verify/data-structure/dynamic-point-add-rectangle-sum.test.cpp) / [問題](https://judge.yosupo.jp/problem/point_add_rectangle_sum)
 - 専用ドライバ: [verify/data-structure/dynamic-rectangle-sum.test.cpp](../verify/data-structure/dynamic-rectangle-sum.test.cpp) / [問題](https://judge.yosupo.jp/problem/rectangle_sum)
+- 関連ローカルテスト: [tests/random/dynamic-fenwick-tree-2d-sum.cpp](../tests/random/dynamic-fenwick-tree-2d-sum.cpp)
 - 関連ローカルテスト: [tests/random/dynamic-fenwick-tree.cpp](../tests/random/dynamic-fenwick-tree.cpp)
 
 ## Dynamic Fenwick Tree
@@ -236,6 +238,7 @@
 - 専用ドライバ: [verify/data-structure/ordered-multiset-large-composite.test.cpp](../verify/data-structure/ordered-multiset-large-composite.test.cpp) / [問題](https://judge.yosupo.jp/problem/point_set_range_composite_large_array)
 - 専用ドライバ: [verify/data-structure/ordered-multiset-priority-queue.test.cpp](../verify/data-structure/ordered-multiset-priority-queue.test.cpp) / [問題](https://judge.yosupo.jp/problem/double_ended_priority_queue)
 - 関連ローカルテスト: [tests/random/legacy-treap.cpp](../tests/random/legacy-treap.cpp)
+- 関連ローカルテスト: [tests/random/stateful-comparator-move.cpp](../tests/random/stateful-comparator-move.cpp)
 
 ## Ordered Set
 
@@ -244,6 +247,7 @@
 - 専用ドライバ: [verify/data-structure/ordered-set.test.cpp](../verify/data-structure/ordered-set.test.cpp) / [問題](https://judge.yosupo.jp/problem/ordered_set)
 - 専用ドライバ: [verify/data-structure/predecessor.test.cpp](../verify/data-structure/predecessor.test.cpp) / [問題](https://judge.yosupo.jp/problem/predecessor_problem)
 - 関連ローカルテスト: [tests/random/data-structure-expansion.cpp](../tests/random/data-structure-expansion.cpp)
+- 関連ローカルテスト: [tests/random/stateful-comparator-move.cpp](../tests/random/stateful-comparator-move.cpp)
 
 ## Persistent Array
 
@@ -275,6 +279,7 @@
 - 専用ドライバ: [verify/data-structure/persistent-point-set-range-composite.test.cpp](../verify/data-structure/persistent-point-set-range-composite.test.cpp) / [問題](https://judge.yosupo.jp/problem/point_set_range_composite)
 - 専用ドライバ: [verify/data-structure/persistent-rectangle-sum.test.cpp](../verify/data-structure/persistent-rectangle-sum.test.cpp) / [問題](https://judge.yosupo.jp/problem/rectangle_sum)
 - 関連ローカルテスト: [tests/random/data-structure-expansion.cpp](../tests/random/data-structure-expansion.cpp)
+- 関連ローカルテスト: [tests/random/persistent-segment-tree-copy.cpp](../tests/random/persistent-segment-tree-copy.cpp)
 
 ## Persistent Union Find
 
@@ -298,6 +303,7 @@
 
 - 専用ドライバ: [verify/data-structure/range-parallel-unionfind.test.cpp](../verify/data-structure/range-parallel-unionfind.test.cpp) / [問題](https://judge.yosupo.jp/problem/range_parallel_unionfind)
 - 関連ローカルテスト: [tests/random/persistence-and-range-union.cpp](../tests/random/persistence-and-range-union.cpp)
+- 関連ローカルテスト: [tests/random/range-parallel-union-find.cpp](../tests/random/range-parallel-union-find.cpp)
 
 ## Range Sort Range Product
 
@@ -320,6 +326,7 @@
 
 - 専用ドライバ: [verify/data-structure/persistent-unionfind.test.cpp](../verify/data-structure/persistent-unionfind.test.cpp) / [問題](https://judge.yosupo.jp/problem/persistent_unionfind)
 - 関連ローカルテスト: [tests/data_structure_random_test.cpp](../tests/data_structure_random_test.cpp)
+- 関連ローカルテスト: [tests/random/rollback-union-find.cpp](../tests/random/rollback-union-find.cpp)
 
 ## Segment Tree Beats
 
@@ -341,6 +348,7 @@
 
 - 専用ドライバ: [verify/data-structure/skew-heap.test.cpp](../verify/data-structure/skew-heap.test.cpp) / [問題](https://judge.yosupo.jp/problem/shortest_path)
 - 関連ローカルテスト: [tests/random/specialized-structures.cpp](../tests/random/specialized-structures.cpp)
+- 関連ローカルテスト: [tests/random/stateful-comparator-move.cpp](../tests/random/stateful-comparator-move.cpp)
 - 最短路ドライバで優先度キューとmeldを使用します。meld専用の公式問題は未登録です。
 - 最短路の利用例だけでは、空ヒープ・自己meld・所有権移動・全てのmeld順を網羅しません。
 - 複数ヒープをmultisetの愚直解と比較するローカルテストも併用する。
@@ -445,6 +453,7 @@
 [blueberry/graph/cartesian-tree.hpp](../blueberry/graph/cartesian-tree.hpp) — **専用verifyドライバあり**
 
 - 専用ドライバ: [verify/graph/cartesian-tree.test.cpp](../verify/graph/cartesian-tree.test.cpp) / [問題](https://judge.yosupo.jp/problem/cartesian_tree)
+- 関連ローカルテスト: [tests/random/cartesian-tree.cpp](../tests/random/cartesian-tree.cpp)
 - 関連ローカルテスト: [tests/random/sequence-batch-two.cpp](../tests/random/sequence-batch-two.cpp)
 
 ## Centroid Decomposition
@@ -454,6 +463,7 @@
 - 専用ドライバ: [verify/graph/centroid-decomposition-thirds.test.cpp](../verify/graph/centroid-decomposition-thirds.test.cpp) / [問題](https://judge.yosupo.jp/problem/frequency_table_of_tree_distance)
 - 間接利用: [verify/graph/contour-add.test.cpp](../verify/graph/contour-add.test.cpp) / [問題](https://judge.yosupo.jp/problem/vertex_get_range_contour_add_on_tree)
 - 間接利用: [verify/graph/contour-query.test.cpp](../verify/graph/contour-query.test.cpp) / [問題](https://judge.yosupo.jp/problem/vertex_add_range_contour_sum_on_tree)
+- 関連ローカルテスト: [tests/random/centroid-decomposition.cpp](../tests/random/centroid-decomposition.cpp)
 - 関連ローカルテスト: [tests/random/static-tree-expansion.cpp](../tests/random/static-tree-expansion.cpp)
 
 ## Clique Enumeration
@@ -896,6 +906,7 @@
 
 - 専用ドライバ: [verify/string/lyndon-factorization.test.cpp](../verify/string/lyndon-factorization.test.cpp) / [問題](https://judge.yosupo.jp/problem/lyndon_factorization)
 - 関連ローカルテスト: [tests/random/string-expansion.cpp](../tests/random/string-expansion.cpp)
+- 関連ローカルテスト: [tests/random/z-match-and-rotation.cpp](../tests/random/z-match-and-rotation.cpp)
 
 ## Manacher
 
@@ -924,6 +935,7 @@
 [blueberry/string/z-algorithm.hpp](../blueberry/string/z-algorithm.hpp) — **専用verifyドライバあり**
 
 - 専用ドライバ: [verify/string/z-algorithm.test.cpp](../verify/string/z-algorithm.test.cpp) / [問題](https://judge.yosupo.jp/problem/zalgorithm)
+- 関連ローカルテスト: [tests/random/z-match-and-rotation.cpp](../tests/random/z-match-and-rotation.cpp)
 
 ## Contest Fast I/O（テンプレート形式）
 

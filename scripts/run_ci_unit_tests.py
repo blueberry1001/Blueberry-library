@@ -5,7 +5,16 @@ from pathlib import Path
 import sys
 import unittest
 
-CPP_MODULES = {"test_tree_random", "test_data_structures", "test_dynamic_rectangle_verify"}
+CPP_MODULES = {
+    "test_tree_random",
+    "test_data_structures",
+    "test_dynamic_rectangle_verify",
+    "test_perf_20261212_tree_random",
+    "test_perf_20261212_tree_mwis_random",
+    "test_perf_20261212_tree_edge_random",
+    "test_perf_20261212_tree_prefix_random",
+    "test_perf_20261212_tree_distance_random",
+}
 CPP_TESTS = {"test_benchmark_runner.BenchmarkRunnerTests.test_static_rmq_implementations_agree"}
 
 

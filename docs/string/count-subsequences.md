@@ -26,7 +26,12 @@ documentation_of: //blueberry/string/count-subsequences.hpp
 
 - ACLにはない数え上げDPで、直前の同じ記号による重複を差し引きます。
 - 一般の記号は添字をソートして座標圧縮するので、記号自体のコピーやハッシュは不要です。8bit環境の1バイト整数型は、Nが64以上でCountが1024バイト以下ならunsigned charへ変換し、256要素の表を直接参照します。
-- それより広い標準整数型はNが256以上で、Wが65536以下・N/2+1以下・262144/sizeof(Count)+1以下のとき値域の表を直接参照します。値域判定後に条件を満たさなければ通常のソートに戻ります。符号付き端点はunsignedに変換して差をとります。
+- それより広い標準整数型はNが256以上なら値域の幅W（最大値−最小値+1）を調べます。
+  Countがtrivially copyableかつ `sizeof(Count) <= sizeof(std::size_t)` の場合、Wが2N以下なら
+  値域の表を直接参照します（配列1本の要素数上限の範囲内）。表は最大で座標圧縮の添字配列2本分です。
+  それ以外のCountではWが65536以下・N/2+1以下・262144/sizeof(Count)+1以下の場合に限ります。
+- 値域の判定では先に少数の要素を調べ、候補に残った場合だけ全体の最小値と最大値を確認します。
+  符号付き端点もunsignedに変換して差を取り、幅の上限を超えた場合はソートに戻ります。
 - Sequenceは `size()` と定数時間の `operator[]` を持つ型です。比較とCountの演算を定数時間として計算量を示します。
 
 </details>
@@ -37,12 +42,18 @@ documentation_of: //blueberry/string/count-subsequences.hpp
 ```cpp
 #include <cassert>
 #include <string>
+#include <vector>
 #include <atcoder/modint>
 #include "blueberry/string/count-subsequences.hpp"
 int main() {
   using Mint = atcoder::modint998244353;
   assert(blueberry::count_subsequences<Mint>(std::string("aba")).val() == 6);
   assert(blueberry::count_subsequences<Mint>(std::string{}).val() == 0);
+  std::vector<int> a(256, -128);
+  a.back() = 127;
+  assert(blueberry::count_subsequences<Mint>(a).val() == 511);
+  a.back() = 383;
+  assert(blueberry::count_subsequences<Mint>(a).val() == 511);
 }
 ```
 {% endraw %}

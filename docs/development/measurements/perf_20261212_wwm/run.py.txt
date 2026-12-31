@@ -1,0 +1,65 @@
+import csv
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+cases = [
+    (64, 64, "min", 64, 25),
+    (512, 512, "uniform", 1, 25),
+    (4096, 4096, "min", 1000, 25),
+    (10000, 1000, "min", 100, 0),
+    (100000, 0, "min", 10, 0),
+    (100000, 0, "min", 100, 0),
+    (100000, 0, "min", 1000, 0),
+    (100000, 0, "min", 10000, 0),
+    (100000, 10000, "min", 1000, 25),
+    (100000, 100000, "min", 1000, 0),
+    (100000, 100000, "min", 1000, 100),
+    (100000, 100000, "min", 100, 100),
+    (100000, 100000, "min", 10000, 100),
+    (99991, 100000, "min", 1000, 100),
+    (131072, 100000, "min", 1000, 100),
+    (100000, 100000, "min", 1000, 50),
+    (100000, 10000, "max", 1000, 25),
+    (100000, 10000, "middle", 1000, 25),
+    (100000, 10000, "shuffled", 1000, 25),
+    (100000, 10000, "binary", 1000, 25),
+    (100000, 10000, "ones", 1000, 25),
+    (100000, 10000, "equal", 1, 25),
+    (100000, 10000, "narrow", 1, 25),
+    (100000, 10000, "sorted", 1, 25),
+    (100000, 10000, "uniform", 1, 25),
+    (100000, 100000, "uniform", 1, 50),
+    (100000, 100000, "uniform", 1, 100),
+    (300000, 30000, "min", 1000, 25),
+    (300000, 30000, "uniform", 1, 25),
+]
+
+
+def run(compiler, repeats, roots, tmp):
+    names = ["main", "pr98", "head"]
+    for name, root in zip(names, roots, strict=True):
+        subprocess.run([compiler, "-std=gnu++20", "-O2", "-DNDEBUG", "-I", root,
+                        Path(__file__).with_name("bench.cpp"), "-o", tmp / name], check=True)
+    out = csv.writer(sys.stdout, lineterminator="\n")
+    out.writerow(["n", "q", "shape", "gap", "add_pct", "run", "version", "build_ms", "ops_ms",
+                  "total_ms", "checksum"])
+    for case in cases:
+        checks = set()
+        for i in range(repeats + 1):
+            order = names[i % 3:] + names[:i % 3]
+            for name in order[::-1] if i % 2 else order:
+                fields = subprocess.check_output([tmp / name, *map(str, case)], text=True).split()
+                checksum, build, ops = fields
+                checks.add(checksum)
+                if len(checks) != 1:
+                    raise ValueError(f"output mismatch for {case}")
+                if i:
+                    out.writerow([*case, i, name, build, ops, round(float(build) + float(ops), 8), checksum])
+        sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory() as work:
+        run(sys.argv[1], int(sys.argv[2]), sys.argv[3:], Path(work))

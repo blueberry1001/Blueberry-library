@@ -30,11 +30,12 @@ uf.rollback(saved);
 | 分類 | ライブラリ |
 | --- | --- |
 | Algebra | いろいろなモノイド（区間等差数列加算、affine・二乗和、反転・転倒数、最大部分配列、括弧列、関数合成、最大値と個数） |
-| Data Structure | Sparse Table / Disjoint Sparse Table / Sqrt Tree, Rollback Union Find, Li Chao Tree / Dynamic Li Chao Tree, Wavelet Matrix / Weighted Wavelet Matrix, Offline / Dynamic Fenwick Tree 2D, Dynamic Fenwick Tree, Potential Union Find, Ordered Set / Multiset, Implicit Treap, Persistent Segment Tree, Segment Tree Beats, Binary Trie / Persistent Binary Trie, Aggregate Queue / Deque, Persistent Queue, Static Range Distinct, Rectangle Union Area, Static Range Inversions, Static Range Mode |
-| Graph | Dijkstra, Lowest Common Ancestor, Heavy-Light Decomposition, Low Link, Rerooting DP, Hopcroft–Karp, Biconnected Components, Eulerian Trail, Cartesian Tree, Cycle Detection, Topological Sort, Tree Diameter, Triangle Enumeration, Assignment, Complement Components, Count Spanning Trees, Minimum Spanning Forest, Rooted Tree Isomorphism, Clique Enumeration, Maximum Independent Set |
-| Math | Formal Power Series, Fraction, Prime Sieve, Factorize, Modular Square Root, Linear Recurrence, Bitwise Convolution, Subset Convolution, Matrix, Divisor Convolution, Enumerate Quotients, Kth Root Integer, Discrete Logarithm, Longest Increasing Subsequence, Polynomial Taylor Shift, Polynomial Product, Stirling Numbers Second Kind, Montmort Numbers, Multipoint Evaluation, Polynomial Interpolation, Sample Point Shift, Primitive Root, Tetration Mod, Bernoulli Numbers, Bell Numbers, Partition Function |
-| String | Manacher, Aho–Corasick, Eertree, Lyndon Factorization, Prefix Function / KMP, Count Subsequences, Longest Common Substring |
-| Utility | Fast I/O（整数・128bit・文字列・浮動小数点、通常ファイル・pipe・対話入力） |
+| Data Structure | Sparse Table / Disjoint Sparse Table / Sqrt Tree / Linear RMQ, Rollback / Potential / Persistent / Range Parallel Union Find, Li Chao Tree / Dynamic Li Chao Tree, Wavelet Matrix / Weighted Wavelet Matrix, Offline / Dynamic Fenwick Tree 2D, Dynamic Fenwick Tree, Ordered Set / Multiset, Implicit Treap, Persistent Segment Tree, Segment Tree Beats, Dual Segment Tree, Fast Set, Double Ended Priority Queue, Skew Heap, Slope Trick, Binary Trie / Persistent Binary Trie, Aggregate Queue / Deque, Persistent Queue, KD Tree, Static Range Distinct / Inversions / Mode / LIS, Rectangle Union Area |
+| Graph | Dijkstra, Lowest Common Ancestor / Linear LCA, Heavy-Light Decomposition, Low Link, Rerooting DP, Centroid Decomposition, Contour Query, Hopcroft–Karp, Biconnected Components, Eulerian Trail, Cartesian Tree, Cycle Detection, Topological Sort, Tree Diameter, Link-Cut Tree, Euler Tour Tree, Static / Dynamic Top Tree, Triangle Enumeration, Assignment, Complement Components, Count Spanning Trees, Minimum Spanning Forest, Rooted Tree Isomorphism, Clique Enumeration, Maximum Independent Set |
+| Math | Formal Power Series, Sparse FPS Exp, Combinations, Fraction, Prime Sieve, Factorize, Modular Square Root, Linear Recurrence, Bitwise Convolution, Subset Convolution, Matrix, Divisor Convolution, Enumerate Quotients, Kth Root Integer, Discrete Logarithm, Longest Increasing Subsequence, Polynomial Taylor Shift, Polynomial Product, Stirling Numbers Second Kind, Montmort Numbers, Multipoint Evaluation, Polynomial Interpolation, Sample Point Shift, Primitive Root, Tetration Mod, Bernoulli Numbers, Bell Numbers, Partition Function |
+| String | Manacher, Aho–Corasick, Eertree, Lyndon Factorization, Prefix Function / KMP, Count Subsequences, Longest Common Substring, Suffix Automaton |
+| Utility | Fast I/O（整数・128bit・文字列・浮動小数点、通常ファイル・pipe・対話入力）、Contest Fast I/O、Contest Template、Contest Helpers |
+| Extra Fast | SIMD / 省メモリ実験実装（Static RMQ, Fenwick Tree, Sum / Affine Sum Segment Tree, Range Add Sum, Bitset, Hash Map, Ordered Map, Wavelet Matrix, Implicit Treap, FPS 998244353） |
 
 標準のDSU・Fenwick Tree・Segment Tree・Z AlgorithmはACLを第一候補とし、既存のBlueberry版は互換用に保持します。
 ドキュメントの検索欄では日本語の用途や `LCA`, `HLD`, `FPS`, `BIT` でも検索できます（`/` で検索へ移動）。
@@ -214,7 +215,7 @@ GCC/Clang × GNU C++20/23の4環境で全ヘッダ・全verifyのコンパイル
 公開サイトは、内容が同一と確認できた保存済みACを引き継ぎ、実際に検証したコミット・時刻・ログを残します。
 成功記録は小さなJSONとしてActionsのキャッシュ・artifactと公開サイトへ保存します。
 大きなテストケースや実行ファイルはActionsの永続キャッシュへ保存しません。
-初期の成功記録は、PR #40の全143件の成功artifactから取り込み、測定元のrevisionを保持しています。
+高速化・計測・検証の投資優先度は[優先度基準と低コスト高速開発ワークフロー](docs/development/priority-and-workflow.md)（Tier 1 / Tier 2 / Tier 3）に従います。
 全件3回の測定は、手動実行で `full` を明示的に有効にしたときだけ行います。
 
 ローカル `make verify` も全件・既定3回のままです。

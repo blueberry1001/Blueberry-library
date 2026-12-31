@@ -38,7 +38,7 @@ class CompileResult:
 
 def discover_headers() -> list[Path]:
     """Return documented headers and the supported umbrella entry point."""
-    catalog_paths = re.findall(r"^  path: (.+)$", CATALOG.read_text(), re.MULTILINE)
+    catalog_paths = re.findall(r"^  path: (.+)$", CATALOG.read_text(encoding="utf-8"), re.MULTILINE)
     paths = {ROOT / path for path in catalog_paths}
     paths.add(ROOT / "blueberry/all.hpp")
     missing = sorted(path for path in paths if not path.is_file())

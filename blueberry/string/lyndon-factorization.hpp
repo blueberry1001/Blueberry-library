@@ -1,13 +1,14 @@
 #pragma once
 
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
+#include <functional>
 #include <limits>
 #include <vector>
 
 namespace blueberry {
 
-// Duval: factor boundaries, including 0 and n; the empty sequence returns {0}.
 template <class Sequence>
 std::vector<int> lyndon_factorization(const Sequence& sequence) {
   assert(sequence.size() <= static_cast<std::size_t>(std::numeric_limits<int>::max()));
@@ -29,4 +30,25 @@ std::vector<int> lyndon_factorization(const Sequence& sequence) {
   return boundaries;
 }
 
-}  // namespace blueberry
+template <class Sequence, class Compare = std::less<>>
+int minimum_rotation(const Sequence& sequence, Compare comp = {}) {
+  const unsigned n = static_cast<unsigned>(sequence.size());
+  unsigned i = 0, j = 1, k = 0;
+  auto step = [&](unsigned x, unsigned y) {
+    if (comp(sequence[x], sequence[y])) j += k + 1;
+    else if (comp(sequence[y], sequence[x])) {
+      const unsigned next = std::max(i + k + 1, j + 1);
+      i = j;
+      j = next;
+    } else {
+      ++k;
+      return;
+    }
+    k = 0;
+  };
+  while (j + k < n) step(i + k, j + k);
+  while (j < n && k < n) step(i + k < n ? i + k : i + k - n, j + k < n ? j + k : j + k - n);
+  return static_cast<int>(i);
+}
+
+}

@@ -1,0 +1,45 @@
+import csv
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+cases = [
+    ("fork", 0, 500000), ("linear", 1, 120000), ("branch", 31, 100000),
+    ("vector", 4096, 50000), ("read", 200003, 200000), ("vector", 200003, 1), ("vector", 200003, 100000),
+    ("hot", 65537, 120000), ("branch", 200003, 100000), ("sparse", 2147483647, 80000),
+    ("uf_linear", 100003, 100000), ("uf_branch", 100003, 100000),
+    ("uf_deep", 65536, 65535), ("uf_self", 100003, 500000),
+]
+
+
+def run(compiler, baseline, work, repeats):
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerow(["mode", "n", "q", "run", "version", "build_ms", "op_ms", "rss_kib", "checksum"])
+    for ver, inc in [("main", baseline), ("head", ".")]:
+        subprocess.run([compiler, "-std=gnu++20", "-O2", "-DNDEBUG", "-I", inc,
+                        Path(__file__).with_name("bench.cpp"), "-o", work / ver], check=True)
+    for mode, n, q in cases:
+        for i in range(repeats + 1):
+            checks = set()
+            for ver in (("main", "head") if i % 2 == 0 else ("head", "main")):
+                cmd = [work / ver, mode, str(n), str(q), str(79200 + i)]
+                with subprocess.Popen(cmd, text=True, stdout=subprocess.PIPE) as proc:
+                    pid, status, usage = os.wait4(proc.pid, 0)
+                    proc.returncode = os.waitstatus_to_exitcode(status)
+                    if proc.returncode or pid != proc.pid:
+                        raise RuntimeError(cmd)
+                    build, ops, digest = proc.stdout.read().split()
+                checks.add(digest)
+                if len(checks) != 1:
+                    raise ValueError(f"checksum mismatch {cmd}")
+                if i:
+                    writer.writerow([mode, n, q, i, ver, build, ops, usage.ru_maxrss, digest])
+                    sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        run(sys.argv[1], Path(sys.argv[2]), Path(tmp), int(sys.argv[3]))

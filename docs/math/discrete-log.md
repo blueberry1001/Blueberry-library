@@ -25,7 +25,9 @@ a^x = b (mod m)を満たす最小の非負整数xを返します。合成数法�
 ## 概要・前提 {#概要前提}
 
 - `1 <= m <= INT32_MAX`。a,bは任意のint64_tで、正規化して扱います。0^0=1とします。
-- ACLの `inv_mod` と内部のBarrett剰余演算を利用します。gcd除去後に位数を求め、Pohlig–Hellmanとbaby-step giant-stepを使います。素数法に限らず、最後に元の合同式を検算します。
+- gcd除去後、指数0～511は4つの累乗列を並行して更新し、指数の小さい順に照合します。周期が一巡しても目標値が見つからなければ解なしです。
+- その後は底の位数を求め、Pohlig–Hellmanとbaby-step giant-stepを使い、最後に合同式を検算します。法とEuler関数値の試し割りでは、残りが大きな素数と分かった時点で分解を終えます。
+- ACLの `inv_mod` と内部のBarrett剰余演算・32bit整数向け素数判定 `is_prime_constexpr` を利用します。
 
 </details>
 

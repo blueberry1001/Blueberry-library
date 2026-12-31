@@ -29,7 +29,8 @@ int main() {
     }
   }
   std::mt19937_64 rng(20261117);
-  for (i64 p : {65537LL, 998244353LL, 1000000007LL, 1000000009LL, 2013265921LL, 2147483647LL}) {
+  for (i64 p : {65537LL, 998244353LL, 1000000007LL, 1000000009LL, 2013265921LL, 2147483647LL,
+                2LL, 2147483629LL, 2147429881LL}) {
     for (int i = 0; i < 10000; ++i) {
       i64 a = i == 0 ? std::numeric_limits<i64>::min() : i == 1 ? std::numeric_limits<i64>::max() : static_cast<i64>(rng());
       i64 n = (a % p + p) % p;

@@ -63,13 +63,12 @@ long long composition(long long f, long long g) { return f + g; }
 long long id() { return 0; }
 int main() {
   blueberry::EulerTourTree<long long, op, e, long long, mapping, composition, id> t({1, 2, 3});
-  assert(t.link(0, 1));
-  assert(t.link(1, 2));
+  if (!t.link(0, 1) || !t.link(1, 2)) return 1;
   assert(t.prod(1, 0) == 5);
   t.apply(1, 0, 10);
   assert(t.prod(0) == 26);
   assert(t.get(0) == 1);
-  assert(t.cut(1, 2));
+  if (!t.cut(1, 2)) return 1;
   assert(t.prod(2) == 13);
 }
 ```
@@ -127,7 +126,7 @@ bool connected = t.same(0, 1);
 
 {% raw %}
 ```cpp
-assert(t.link(0, 1));
+bool linked = t.link(0, 1);
 ```
 {% endraw %}
 
@@ -142,7 +141,7 @@ assert(t.link(0, 1));
 
 {% raw %}
 ```cpp
-assert(t.cut(0, 1));
+bool removed = t.cut(0, 1);
 ```
 {% endraw %}
 
@@ -192,7 +191,7 @@ auto subtree_sum = t.prod(1, 0);
 ```
 {% endraw %}
 
-注意点: parent != -1 なら既存の隣接頂点を指定してください。辺は内部で一時切断・再接続され、終了時の辺集合は変わりません。
+注意点: parent != -1 なら既存の隣接頂点を指定してください。巡回列で parent から v へ向かう辺を先頭に置くと、逆向きの辺の手前までが対象区間です。辺の要素は単位元で頂点数に含みません。prod と apply は辺集合を変更せずにこの区間を扱います。
 
 </details>
 

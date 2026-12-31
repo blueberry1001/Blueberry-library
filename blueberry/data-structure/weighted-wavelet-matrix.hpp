@@ -131,25 +131,62 @@ class WeightedWaveletMatrix {
     }
     }
     const int height = std::bit_width(static_cast<unsigned>(values_.size() - 1));
+    if (height == 0) return;
     std::vector<Weight> current(weights), next_weights(n_);
     levels_.resize(height);
     for (int h = 0; h < height; ++h) {
       auto& level = levels_[h];
       const int shift = height - 1 - h;
-      level.bits.assign(n_ / 64 + 1, 0);
-      level.prefix.assign(n_ / 64 + 1, 0);
-      for (int i = 0; i < n_; ++i)
-        if ((codes[i] >> shift) & 1) level.bits[i / 64] |= std::uint64_t{1} << (i % 64);
-      for (int b = 1; b <= n_ / 64; ++b)
-        level.prefix[b] = level.prefix[b - 1] + std::popcount(level.bits[b - 1]);
-      level.zeros = n_ - level.rank(n_);
-      int zero = 0, one = level.zeros;
-      for (int i = 0; i < n_; ++i) {
-        const int p = ((codes[i] >> shift) & 1) ? one++ : zero++;
-        next[p] = codes[i];
-        next_weights[p] = current[i];
+      const int blocks = n_ / 64 + 1;
+      level.bits.resize(blocks);
+      level.prefix.resize(blocks);
+      int ones = 0;
+      for (int b = 0; b < blocks; ++b) {
+        const int start = b * 64, length = std::min(64, n_ - start);
+        std::uint64_t bits = 0;
+        const auto first = codes.begin() + start;
+        if (length == 64 && std::equal(first, first + 63, first + 1)) {
+          bits = ((codes[start] >> shift) & 1) ? ~std::uint64_t{} : 0;
+        } else {
+          for (int j = length; j-- > 0;) bits = (bits << 1) | ((codes[start + j] >> shift) & 1);
+        }
+        level.bits[b] = bits;
+        level.prefix[b] = ones;
+        ones += std::popcount(bits);
       }
-      level.weights = FenwickTree<Weight>(next_weights);
+      level.zeros = n_ - ones;
+      if (shift == 0) {
+        int zero = 0;
+        for (int i = 0; i < n_; ++i) {
+          next_weights[zero] = current[i];
+          zero += 1 - (codes[i] & 1);
+        }
+        next_weights.resize(level.zeros);
+        level.weights = FenwickTree<Weight>(next_weights);
+        break;
+      }
+      int zero = 0, one = level.zeros;
+      for (int b = 0; b < blocks; ++b) {
+        const int start = b * 64, length = std::min(64, n_ - start);
+        const auto bits = level.bits[b];
+        if (bits == 0 || ~bits == 0) {
+          int& pos = bits ? one : zero;
+          std::copy_n(codes.begin() + start, length, next.begin() + pos);
+          std::copy_n(current.begin() + start, length, next_weights.begin() + pos);
+          pos += length;
+          continue;
+        }
+        for (int j = 0; j < length; ++j) {
+          const int bit = (bits >> j) & 1;
+          const int p = bit ? one : zero;
+          next[p] = codes[start + j];
+          next_weights[p] = current[start + j];
+          zero += 1 - bit;
+          one += bit;
+        }
+      }
+      level.weights = FenwickTree<Weight>(
+          std::vector<Weight>(next_weights.cbegin(), next_weights.cbegin() + level.zeros));
       codes.swap(next);
       current.swap(next_weights);
     }
@@ -163,7 +200,7 @@ class WeightedWaveletMatrix {
       const bool one = (level.bits[p / 64] >> (p % 64)) & 1;
       const int rank = level.rank(p);
       p = one ? level.zeros + rank : p - rank;
-      level.weights.add(p, delta);
+      if (!one) level.weights.add(p, delta);
     }
   }
 

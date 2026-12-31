@@ -210,7 +210,7 @@ def validate_plan(plan: dict, repo: Path = Path.cwd()) -> None:
         raise ValueError("CI plan does not describe checked-out HEAD")
     if "state_sha256" in plan:
         state_path = Path(repo) / ".verification/previous-state.json"
-        state = json.loads(state_path.read_text())
+        state = json.loads(state_path.read_text(encoding="utf-8"))
         expected = build_cached_plan(Path(repo), plan.get("base_sha"), head, state,
                                      force_full=plan["mode"] == "full")
         if plan["state_sha256"] != expected["state_sha256"]:
@@ -326,7 +326,7 @@ def main() -> None:
     event = {}
     if args.event_path:
         try:
-            event = json.loads(args.event_path.read_text())
+            event = json.loads(args.event_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             pass  # Missing event context cannot lead to skipped verification.
     # Repeated full measurements are an explicit maintenance action, not a push default.
@@ -340,7 +340,7 @@ def main() -> None:
     else:
         base, evidence = trusted_base(args.repo, candidate)
     if args.state:
-        state = json.loads(args.state.read_text())
+        state = json.loads(args.state.read_text(encoding="utf-8"))
         plan = build_cached_plan(args.repo, base, args.head, state, force_full=full)
     else:
         plan = build_plan(args.repo, base, args.head, force_full=full)
@@ -348,9 +348,9 @@ def main() -> None:
     plan["baseline_evidence"] = evidence
     plan["repeats"] = 3 if full else 1
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n")
+    args.output.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     # null means the normal complete documentation example suite is required.
-    args.output.with_name("ci-doc-examples.json").write_text(json.dumps(plan["docs_examples"]) + "\n")
+    args.output.with_name("ci-doc-examples.json").write_text(json.dumps(plan["docs_examples"]) + "\n", encoding="utf-8")
     print(json.dumps(plan, ensure_ascii=False, indent=2))
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as stream:

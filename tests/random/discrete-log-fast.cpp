@@ -21,6 +21,19 @@ int main() {
       }
     }
   }
+  auto logarithm = [](std::int64_t a, std::int64_t e, std::int64_t m) {
+    std::int64_t b = 1, x = a;
+    for (auto k = e; k; k >>= 1, x = x * x % m) if (k & 1) b = b * x % m;
+    auto got = blueberry::discrete_log(a, b, m).value_or(-1);
+    if (got != e) {
+      std::cerr << "a=" << a << " b=" << b << " m=" << m << " expected=" << e << " actual=" << got << '\n';
+      std::exit(1);
+    }
+  };
+  for (int e : {1, 2, 3, 4, 5, 507, 508, 509, 510, 511, 512, 513, 514, 515, 516, 65537}) {
+    logarithm(3, e, 998244353);
+    logarithm(5, e, 1000000007);
+  }
   std::mt19937_64 rng(891724);
   for (int k = 10; k <= 30; ++k) for (int i = 0; i < 30; ++i) {
     const std::int64_t m = std::int64_t(1) << k, exponent = rng() % (m / 4);
@@ -48,4 +61,5 @@ int main() {
       if (m > 1 && a % m == 0 && blueberry::discrete_log(a, 0, m).value_or(-1) != 1) return 6;
     }
   }
+  for (int i = 0; i < 100; ++i) logarithm(3, rng() % 998244352, 998244353);
 }

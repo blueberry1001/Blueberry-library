@@ -30,39 +30,43 @@ std::vector<T> subset_convolution(const std::vector<T>& a, const std::vector<T>&
   const int bits = std::countr_zero(n), ranks = bits + 1;
   assert(n <= std::numeric_limits<std::size_t>::max() / static_cast<std::size_t>(ranks));
   std::vector<T> f(n * ranks), g(n * ranks);
+  std::vector<unsigned char> count(n);
   for (std::size_t mask = 0; mask < n; ++mask) {
-    const int rank = std::popcount(mask);
+    const int rank = count[mask >> 1] + (mask & 1);
+    count[mask] = rank;
     f[mask * ranks + rank] = a[mask]; g[mask * ranks + rank] = b[mask];
-  }
-  for (std::size_t half = 1; half < n; half <<= 1)
-    for (std::size_t start = 0; start < n; start += half * 2)
-      for (std::size_t mask = start; mask < start + half; ++mask) {
-        const int rank = std::popcount(mask);
-        const std::size_t from = mask * ranks, to = (mask + half) * ranks;
-        for (int k = 0; k <= rank; ++k) {
+    for (std::size_t half = 1; mask & half; half <<= 1) {
+      const std::size_t start = mask + 1 - 2 * half;
+      for (std::size_t i = start; i < start + half; ++i) {
+        const std::size_t from = i * ranks, to = (i + half) * ranks;
+        for (int k = count[start]; k <= count[i]; ++k) {
           f[to + k] += f[from + k]; g[to + k] += g[from + k];
         }
       }
+    }
+  }
   for (std::size_t mask = 0; mask < n; ++mask) {
-    const int rank = std::popcount(mask);
+    const int rank = count[mask];
     const std::size_t base = mask * ranks;
-    for (int k = std::min(bits, 2 * rank); k >= 0; --k) {
+    for (int k = std::min(bits, 2 * rank); k >= rank; --k) {
       T value{};
-      for (int j = std::max(0, k - rank); j <= std::min(k, rank); ++j)
+      for (int j = k - rank; j <= rank; ++j)
         value += f[base + j] * g[base + k - j];
       f[base + k] = value;
     }
-  }
-  for (std::size_t half = 1; half < n; half <<= 1)
-    for (std::size_t start = 0; start < n; start += half * 2)
-      for (std::size_t mask = start; mask < start + half; ++mask) {
-        const int rank = std::popcount(mask);
-        const std::size_t from = mask * ranks, to = (mask + half) * ranks;
-        for (int k = rank + 1; k <= std::min(bits, 2 * rank); ++k)
+    for (std::size_t half = 1; mask & half; half <<= 1) {
+      const std::size_t start = mask + 1 - 2 * half;
+      for (std::size_t i = start; i < start + half; ++i) {
+        const std::size_t from = i * ranks, to = (i + half) * ranks;
+        const int r = count[i];
+        for (int k = r + 1; k <= r + std::min(r, ranks - rank); ++k)
           f[to + k] -= f[from + k];
       }
+    }
+  }
+  std::vector<T>().swap(g);
   std::vector<T> result(n);
-  for (std::size_t mask = 0; mask < n; ++mask) result[mask] = f[mask * ranks + std::popcount(mask)];
+  for (std::size_t mask = 0; mask < n; ++mask) result[mask] = f[mask * ranks + count[mask]];
   return result;
 }
 }

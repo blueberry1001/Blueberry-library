@@ -110,7 +110,7 @@ def compile_examples(root, examples):
             executable = Path(temporary) / str(index)
             subprocess.run(
                 [*compile_command, "-o", str(executable)],
-                input=source, text=True, check=True, timeout=60,
+                input=source, text=True, encoding="utf-8", check=True, timeout=60,
             )
             subprocess.run([str(executable)], check=True, timeout=10)
             print(f"PASS {document}", flush=True)

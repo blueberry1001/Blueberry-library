@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -16,12 +17,14 @@ class OrderedSet {
   OrderedSet(const OrderedSet&) = default;
   OrderedSet& operator=(const OrderedSet&) = default;
   OrderedSet(OrderedSet&& other)
+      noexcept(std::is_nothrow_copy_constructible_v<Compare>)
       : comp_(other.comp_), nodes_(std::move(other.nodes_)), free_(std::move(other.free_)),
         root_(std::exchange(other.root_, -1)), state_(other.state_) {
     other.nodes_.clear();
     other.free_.clear();
   }
-  OrderedSet& operator=(OrderedSet&& other) {
+  OrderedSet& operator=(OrderedSet&& other)
+      noexcept(std::is_nothrow_copy_assignable_v<Compare>) {
     if (this == &other) return *this;
     comp_ = other.comp_;
     nodes_ = std::move(other.nodes_);

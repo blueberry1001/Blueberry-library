@@ -23,15 +23,14 @@ inline std::array<int, 4> longest_common_substring(std::string_view s, std::stri
   for (unsigned char c : t) text.push_back(c + 1);
   const auto sa = atcoder::suffix_array(text, 256);
   const int total = static_cast<int>(text.size());
-  std::vector<int> rank(total);
-  for (int i = 0; i < total; ++i) rank[sa[i]] = i;
+  std::vector<int> previous(total);
+  for (int i = 1; i < total; ++i) previous[sa[i]] = sa[i - 1];
   std::array<int, 4> answer{0, 0, 0, 0};
   int best = 0, h = 0;
   for (int i = 0; i < total; ++i) {
-    const int r = rank[i];
-    if (r == 0) { h = 0; continue; }
-    const int j = sa[r - 1];
-    while (i + h < total && j + h < total && text[i + h] == text[j + h]) ++h;
+    if (i == n) { h = 0; continue; }
+    const int j = previous[i];
+    while (h < total - std::max(i, j) && text[i + h] == text[j + h]) ++h;
     if (h > best && ((i < n && j > n) || (j < n && i > n))) {
       best = h;
       const int a = i < n ? i : j, b = i < n ? j : i;

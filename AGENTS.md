@@ -648,6 +648,13 @@ PR
   旧ルート直下ヘッダ7個は削除済みです。旧入口や廃止した公開移行ページを復活させず、
   互換性の変更は必要に応じて `docs/development` のレポートへ記録してください。
 
+### 優先度（Tier）と低コスト開発運用（2026-12-31追記）
+
+- 高速化・計測・検証の投資先は [`docs/development/priority-and-workflow.md`](docs/development/priority-and-workflow.md) の Tier 1 / Tier 2 / Tier 3 分類を基準にする。Tier 3（低頻度・ACL互換）はバグ修正・互換維持に限定し、新規マイクロ最適化キャンペーンやベンチマーク追加を行わない。
+- 新規測定の生 `.jsonl` / 大規模 `.csv` / `.log` / 一時 `.hpp.txt` は git に大量 commit せず、要約表＋再現コマンドを PR 本文または簡潔な測定メモに残す。
+- 正誤・回帰テストは `benchmark/` や `docs/development/measurements/` に埋めず `tests/random/` へ置く。Python から C++ を起動するテストは `scripts/run_ci_unit_tests.py` の `CPP_MODULES` に登録する。
+- 多段スタック PR を避け、1 トピック 1 ブランチ・マージ後は即座にローカル／リモートブランチ・worktree を整理して WSL を同期する。
+
 具体的な実行例と検証・測定結果はREADME、docs/development以下のレポートを参照してください。
 文書のみの変更では影響範囲に応じた確認を行い、実行していない検証を実行済みと書かないでください。
 

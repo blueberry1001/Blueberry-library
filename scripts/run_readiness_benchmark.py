@@ -16,7 +16,7 @@ BASE = "b4695f9"
 
 def main():
     cpu = next((line.split(":", 1)[1].strip() for line in
-                pathlib.Path("/proc/cpuinfo").read_text().splitlines()
+                pathlib.Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines()
                 if line.startswith("model name")), "unknown")
     result = {"compiler": subprocess.check_output(["g++", "--version"], text=True),
               "flags": FLAGS, "cpu": cpu, "platform": platform.platform(),
@@ -31,7 +31,7 @@ def main():
         temporary = pathlib.Path(temporary)
         baseline = subprocess.check_output(
             ["git", "show", f"{BASE}:blueberry/graph/dijkstra.hpp"], cwd=ROOT, text=True)
-        (temporary / "baseline-dijkstra.hpp").write_text(baseline)
+        (temporary / "baseline-dijkstra.hpp").write_text(baseline, encoding="utf-8")
         for variant in ["baseline", "current"]:
             subprocess.run(["g++", *FLAGS, "-I.", "-I" + str(temporary),
                             *(["-DBLUEBERRY_BASELINE_DIJKSTRA"] if variant == "baseline" else []),
@@ -67,7 +67,7 @@ def main():
                     "median_build_ms": statistics.median(row["build_ms"] for row in runs),
                     "median_peak_rss_kib": statistics.median(row["peak_rss_kib"] for row in runs)})
     output = ROOT / "benchmark/results/contest-readiness-2026-09-16.json"
-    output.write_text(json.dumps(result, indent=2) + "\n")
+    output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result["summary"], indent=2))
 
 
