@@ -5,10 +5,19 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <limits>
 #include <numeric>
 #include <optional>
 #include <type_traits>
 #include <vector>
+
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+#include <immintrin.h>
+#define BLUEBERRY_WM_X86 1
+#else
+#define BLUEBERRY_WM_X86 0
+#endif
 
 namespace blueberry {
 
@@ -16,26 +25,76 @@ template <class T>
 class WaveletMatrix {
   static_assert(std::is_integral_v<T> && !std::is_same_v<T, bool>);
 
-  struct Level {
-    std::vector<std::uint64_t> bits;
-    std::vector<int> prefix;
-    int zeros = 0;
-
-    int rank(int r) const {
-      const int block = r / 64, offset = r % 64;
-      return prefix[block] + std::popcount(bits[block] & ((std::uint64_t{1} << offset) - 1));
-    }
+  struct RankBlock {
+    std::uint64_t bits = 0;
+    int prefix = 0;
+  };
+  struct Block {
+    std::uint64_t bits = 0;
+    std::uint32_t before = 0;
   };
 
   int n_ = 0;
   int height_ = 0;
-  struct RankBlock { std::uint64_t bits = 0; int prefix = 0; };
+  int stride_ = 0;
+  int mode_ = detect_mode();
   bool direct_ = false;
   std::size_t dense_span_ = 0;
   std::vector<RankBlock> dense_;
   std::vector<int> small_;
   std::vector<T> values_;
-  std::vector<Level> levels_;
+  std::vector<Block> blocks_;
+  std::vector<int> zeros_;
+
+  static int detect_mode() {
+#if BLUEBERRY_WM_X86 && !defined(BLUEBERRY_EXTRA_FAST_FORCE_SCALAR)
+    if (__builtin_cpu_supports("bmi2") && __builtin_cpu_supports("popcnt")) return 2;
+    if (__builtin_cpu_supports("popcnt")) return 1;
+#endif
+    return 0;
+  }
+  static bool avx2_available() {
+#if BLUEBERRY_WM_X86 && !defined(BLUEBERRY_EXTRA_FAST_FORCE_SCALAR)
+    return __builtin_cpu_supports("avx2");
+#else
+    return false;
+#endif
+  }
+#if BLUEBERRY_WM_X86
+  static inline int masked_popcount_bmi2(std::uint64_t bits, int idx) {
+    std::uint64_t masked, result;
+    const std::uint64_t k = static_cast<std::uint64_t>(idx);
+    __asm__("bzhi{q %2, %1, %0| %0, %1, %2}" : "=r"(masked) : "r"(bits), "r"(k) : "cc");
+    __asm__("popcnt{q %1, %0| %0, %1}" : "=r"(result) : "r"(masked) : "cc");
+    return static_cast<int>(result);
+  }
+  static inline int masked_popcount_popcnt(std::uint64_t bits, int idx) {
+    const std::uint64_t masked = bits & ((std::uint64_t{1} << idx) - 1);
+    std::uint64_t result;
+    __asm__("popcnt{q %1, %0| %0, %1}" : "=r"(result) : "r"(masked) : "cc");
+    return static_cast<int>(result);
+  }
+  __attribute__((target("avx2"))) static std::uint64_t pack64_avx2(const int* src, int shift) {
+    const int lsh = 31 - shift;
+    std::uint64_t w = 0;
+#pragma GCC unroll 8
+    for (int i = 0; i < 64; i += 8) {
+      const __m256i v = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(src + i));
+      w |= static_cast<std::uint64_t>(static_cast<unsigned>(_mm256_movemask_ps(_mm256_castsi256_ps(_mm256_slli_epi32(v, lsh))))) << i;
+    }
+    return w;
+  }
+#endif
+  template <int Mode>
+  static int rank_at(const Block* row, int r) {
+    const auto& b = row[r >> 6];
+    const int idx = r & 63;
+#if BLUEBERRY_WM_X86
+    if constexpr (Mode == 2) return static_cast<int>(b.before) + masked_popcount_bmi2(b.bits, idx);
+    if constexpr (Mode == 1) return static_cast<int>(b.before) + masked_popcount_popcnt(b.bits, idx);
+#endif
+    return static_cast<int>(b.before) + std::popcount(b.bits & ((std::uint64_t{1} << idx) - 1));
+  }
 
   int lower(const T& x) const {
     if (direct_ || !dense_.empty() || !small_.empty()) {
@@ -51,22 +110,90 @@ class WaveletMatrix {
     return static_cast<int>(std::lower_bound(values_.begin(), values_.end(), x) - values_.begin());
   }
 
-  int count_less(int l, int r, int code, int first = 0) const {
+  template <int Mode>
+  int count_less_impl(int l, int r, int code, int first = 0) const {
     if (code == static_cast<int>(values_.size())) return r - l;
     int answer = 0;
     for (int h = first; h < height_; ++h) {
-      const auto& level = levels_[h];
-      const int ones_l = level.rank(l), ones_r = level.rank(r);
+      const Block* row = blocks_.data() + std::size_t(h) * stride_;
+      const int ones_l = rank_at<Mode>(row, l), ones_r = rank_at<Mode>(row, r);
       if ((code >> (height_ - 1 - h)) & 1) {
         answer += (r - l) - (ones_r - ones_l);
-        l = level.zeros + ones_l;
-        r = level.zeros + ones_r;
+        l = zeros_[h] + ones_l;
+        r = zeros_[h] + ones_r;
       } else {
         l -= ones_l;
         r -= ones_r;
       }
     }
     return answer;
+  }
+
+  template <int Mode>
+  T get_impl(int p) const {
+    int code = 0;
+    for (int h = 0; h < height_; ++h) {
+      const Block* row = blocks_.data() + std::size_t(h) * stride_;
+      const int bit = static_cast<int>((row[p >> 6].bits >> (p & 63)) & 1);
+      code = (code << 1) | bit;
+      const int ones = rank_at<Mode>(row, p);
+      p = bit ? zeros_[h] + ones : p - ones;
+    }
+    return values_[code];
+  }
+
+  template <int Mode>
+  T kth_impl(int l, int r, int k) const {
+    int code = 0;
+    for (int h = 0; h < height_; ++h) {
+      const Block* row = blocks_.data() + std::size_t(h) * stride_;
+      const int a = rank_at<Mode>(row, l), b = rank_at<Mode>(row, r);
+      const int z = (r - b) - (l - a), mask = -int(k >= z);
+      l = ((l - a) & ~mask) | ((zeros_[h] + a) & mask);
+      r = ((r - b) & ~mask) | ((zeros_[h] + b) & mask);
+      k -= z & mask;
+      code = (code << 1) | (mask & 1);
+    }
+    return values_[code];
+  }
+
+  template <int Mode>
+  int count_impl(int l, int r, const T& x) const {
+    const int code = lower(x);
+    if (code == static_cast<int>(values_.size()) || values_[code] != x) return 0;
+    for (int h = 0; h < height_; ++h) {
+      const Block* row = blocks_.data() + std::size_t(h) * stride_;
+      const int ones_l = rank_at<Mode>(row, l), ones_r = rank_at<Mode>(row, r);
+      if ((code >> (height_ - 1 - h)) & 1) {
+        l = zeros_[h] + ones_l;
+        r = zeros_[h] + ones_r;
+      } else {
+        l -= ones_l;
+        r -= ones_r;
+      }
+    }
+    return r - l;
+  }
+
+  template <int Mode>
+  int range_freq_impl(int l, int r, const T& lower_value, const T& upper) const {
+    if (lower_value == upper) return 0;
+    const int lo = lower(lower_value), hi = lower(upper);
+    if (lo == hi) return 0;
+    if (hi == static_cast<int>(values_.size())) return r - l - count_less_impl<Mode>(l, r, lo);
+    int first = 0;
+    while (first < height_ && ((lo ^ hi) >> (height_ - 1 - first)) == 0) {
+      const Block* row = blocks_.data() + std::size_t(first) * stride_;
+      const int ones_l = rank_at<Mode>(row, l), ones_r = rank_at<Mode>(row, r);
+      if ((lo >> (height_ - 1 - first)) & 1) { l = zeros_[first] + ones_l; r = zeros_[first] + ones_r; }
+      else { l -= ones_l; r -= ones_r; }
+      ++first;
+    }
+    const Block* row = blocks_.data() + std::size_t(first) * stride_;
+    const int ones_l = rank_at<Mode>(row, l), ones_r = rank_at<Mode>(row, r);
+    const int zl = l - ones_l, zr = r - ones_r;
+    return zr - zl - count_less_impl<Mode>(zl, zr, lo, first + 1)
+         + count_less_impl<Mode>(zeros_[first] + ones_l, zeros_[first] + ones_r, hi, first + 1);
   }
 
  public:
@@ -132,13 +259,30 @@ class WaveletMatrix {
         for (U width = remaining; width; width = U(width / 256)) ++passes;
         if constexpr (sizeof(T) <= 8) if (!encoded && passes > 6) {
           int sampled = std::min(n_, 256), extreme = 0;
-          for (int i = 0; i < sampled; ++i) { const T& value = a[std::size_t(i) * std::size_t(n_) / sampled]; extreme += value == *minimum || value == *maximum; }
+          for (int i = 0; i < sampled; ++i) {
+            const T& value = a[std::size_t(i) * std::size_t(n_) / sampled];
+            extreme += value == *minimum || value == *maximum;
+          }
           if (extreme * 2 >= sampled) passes = n_;
         }
       }
       if (!encoded) {
+        const bool fits32 = [&] {
+          if constexpr (sizeof(U) <= 4) return true;
+          else return remaining <= static_cast<U>(std::numeric_limits<std::uint32_t>::max());
+        }();
         if (n_ < 64 || n_ < 128LL * passes) {
           std::sort(next.begin(), next.end(), [&](int i, int j) { return a[i] < a[j]; });
+        } else if (fits32 && n_ >= 16384) {
+          std::vector<int> offsets(65536);
+          for (int shift = 0; shift < 32 && remaining; shift += 16, remaining = static_cast<U>(remaining >> 16)) {
+            std::fill(offsets.begin(), offsets.end(), 0);
+            for (int p : next) ++offsets[(U(static_cast<U>(a[p]) - base) >> shift) & 65535];
+            int offset = 0;
+            for (int& count : offsets) { const int size = count; count = offset; offset += size; }
+            for (int p : next) current[offsets[(U(static_cast<U>(a[p]) - base) >> shift) & 65535]++] = p;
+            current.swap(next);
+          }
         } else {
           for (int shift = 0; remaining; shift += 8, remaining = U(remaining / 256)) {
             std::array<int, 256> offsets{};
@@ -160,41 +304,41 @@ class WaveletMatrix {
     using DirectU = std::make_unsigned_t<T>;
     direct_ = DirectU(DirectU(values_.back()) - DirectU(values_.front())) == DirectU(values_.size() - 1);
     height_ = std::bit_width(static_cast<unsigned>(values_.size() - 1));
-    levels_.resize(height_);
+    stride_ = (n_ >> 6) + 1;
+    blocks_.resize(std::size_t(height_) * stride_);
+    zeros_.resize(height_);
+    const bool use_avx2 = mode_ > 0 && avx2_available();
+    std::vector<int> ones_buf(height_ > 1 ? n_ : 0);
     for (int h = 0; h < height_; ++h) {
-      auto& level = levels_[h];
+      Block* row = blocks_.data() + std::size_t(h) * stride_;
       const int shift = height_ - 1 - h;
-      const int blocks = n_ / 64 + 1;
-      level.bits.assign(blocks, 0);
-      level.prefix.assign(blocks, 0);
-      int ones = 0;
-      for (int b = 0; b < blocks; ++b) {
-        const int start = b * 64, length = std::min(64, n_ - start);
-        std::uint64_t bits = 0;
-        for (int j = length; j-- > 0;) bits = (bits << 1) | ((current[start + j] >> shift) & 1);
-        level.bits[b] = bits;
-        level.prefix[b] = ones;
-        ones += std::popcount(bits);
+      std::uint32_t ones = 0;
+      for (int wb = 0; wb < stride_; ++wb) {
+        const int begin = wb * 64, length = std::min(64, n_ - begin);
+        std::uint64_t word = 0;
+#if BLUEBERRY_WM_X86
+        if (use_avx2 && length == 64) {
+          word = pack64_avx2(current.data() + begin, shift);
+        } else
+#endif
+        {
+          for (int j = 0; j < length; ++j) word |= std::uint64_t((current[begin + j] >> shift) & 1) << j;
+        }
+        row[wb] = {word, ones};
+        ones += static_cast<std::uint32_t>(std::popcount(word));
       }
-      level.zeros = n_ - ones;
+      zeros_[h] = n_ - static_cast<int>(ones);
       if (!shift) break;
-      int zero = 0, one = level.zeros;
-      for (int b = 0; b < blocks; ++b) {
-        const int start = b * 64, length = std::min(64, n_ - start);
-        const auto bits = level.bits[b];
-        if (bits == 0 || ~bits == 0) {
-          int& pos = bits ? one : zero;
-          std::copy_n(current.begin() + start, length, next.begin() + pos);
-          pos += length;
-          continue;
-        }
-        for (int j = 0; j < length; ++j) {
-          const int bit = (bits >> j) & 1;
-          next[bit ? one : zero] = current[start + j];
-          zero += 1 - bit;
-          one += bit;
-        }
+      int zc = 0, oc = 0;
+      for (int i = 0; i < n_; ++i) {
+        const int val = current[i];
+        const int bit = (val >> shift) & 1;
+        next[zc] = val;
+        ones_buf[oc] = val;
+        zc += bit ^ 1;
+        oc += bit;
       }
+      if (oc > 0) std::memcpy(next.data() + zc, ones_buf.data(), static_cast<std::size_t>(oc) * sizeof(int));
       current.swap(next);
     }
   }
@@ -202,86 +346,39 @@ class WaveletMatrix {
   int size() const { return n_; }
 
   T get(int p) const {
-    int code = 0;
-    for (const auto& level : levels_) {
-      const int bit = static_cast<int>((level.bits[p / 64] >> (p % 64)) & 1);
-      code = (code << 1) | bit;
-      const int ones = level.rank(p);
-      p = bit ? level.zeros + ones : p - ones;
-    }
-    return values_[code];
+    if (mode_ == 2) return get_impl<2>(p);
+    if (mode_ == 1) return get_impl<1>(p);
+    return get_impl<0>(p);
   }
-
   T kth_smallest(int l, int r, int k) const {
-    int code = 0;
-    for (const auto& level : levels_) {
-      const int ones_l = level.rank(l), ones_r = level.rank(r);
-      const int zeros = (r - l) - (ones_r - ones_l);
-      const bool bit = k >= zeros;
-      code = (code << 1) | static_cast<int>(bit);
-      if (bit) {
-        k -= zeros;
-        l = level.zeros + ones_l;
-        r = level.zeros + ones_r;
-      } else {
-        l -= ones_l;
-        r -= ones_r;
-      }
-    }
-    return values_[code];
+    if (mode_ == 2) return kth_impl<2>(l, r, k);
+    if (mode_ == 1) return kth_impl<1>(l, r, k);
+    return kth_impl<0>(l, r, k);
   }
-
   T kth_largest(int l, int r, int k) const {
     return kth_smallest(l, r, r - l - 1 - k);
   }
-
   int count(int l, int r, const T& x) const {
-    const int code = lower(x);
-    if (code == static_cast<int>(values_.size()) || values_[code] != x) return 0;
-    for (int h = 0; h < height_; ++h) {
-      const auto& level = levels_[h];
-      const int ones_l = level.rank(l), ones_r = level.rank(r);
-      if ((code >> (height_ - 1 - h)) & 1) {
-        l = level.zeros + ones_l;
-        r = level.zeros + ones_r;
-      } else {
-        l -= ones_l;
-        r -= ones_r;
-      }
-    }
-    return r - l;
+    if (mode_ == 2) return count_impl<2>(l, r, x);
+    if (mode_ == 1) return count_impl<1>(l, r, x);
+    return count_impl<0>(l, r, x);
   }
-
   int range_freq(int l, int r, const T& upper) const {
-    return count_less(l, r, lower(upper));
+    const int code = lower(upper);
+    if (mode_ == 2) return count_less_impl<2>(l, r, code);
+    if (mode_ == 1) return count_less_impl<1>(l, r, code);
+    return count_less_impl<0>(l, r, code);
   }
-
   int range_freq(int l, int r, const T& lower_value, const T& upper) const {
-    if (lower_value == upper) return 0;
-    const int lo = lower(lower_value), hi = lower(upper);
-    if (lo == hi) return 0;
-    if (hi == static_cast<int>(values_.size())) return r - l - count_less(l, r, lo);
-    int first = 0;
-    while (first < height_ && ((lo ^ hi) >> (height_ - 1 - first)) == 0) {
-      const auto& level = levels_[first];
-      const int ones_l = level.rank(l), ones_r = level.rank(r);
-      if ((lo >> (height_ - 1 - first)) & 1) { l = level.zeros + ones_l; r = level.zeros + ones_r; }
-      else { l -= ones_l; r -= ones_r; }
-      ++first;
-    }
-    const auto& level = levels_[first];
-    const int ones_l = level.rank(l), ones_r = level.rank(r);
-    const int zl = l - ones_l, zr = r - ones_r;
-    return zr - zl - count_less(zl, zr, lo, first + 1)
-      + count_less(level.zeros + ones_l, level.zeros + ones_r, hi, first + 1);
+    if (mode_ == 2) return range_freq_impl<2>(l, r, lower_value, upper);
+    if (mode_ == 1) return range_freq_impl<1>(l, r, lower_value, upper);
+    return range_freq_impl<0>(l, r, lower_value, upper);
   }
-
   std::optional<T> prev_value(int l, int r, const T& upper) const {
     const int k = range_freq(l, r, upper);
     if (k == 0) return std::nullopt;
     return kth_smallest(l, r, k - 1);
   }
-
   std::optional<T> next_value(int l, int r, const T& lower_value) const {
     const int k = range_freq(l, r, lower_value);
     if (k == r - l) return std::nullopt;
@@ -289,4 +386,6 @@ class WaveletMatrix {
   }
 };
 
-}
+}  // namespace blueberry
+
+#undef BLUEBERRY_WM_X86

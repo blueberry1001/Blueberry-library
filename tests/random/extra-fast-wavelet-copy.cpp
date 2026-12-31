@@ -8,15 +8,15 @@
 // Fail each observed allocation in the temporary copy; its exact allocation
 // count may vary with the standard library and compiler optimizations.
 static volatile int fail_after = -1;
-void* operator new(std::size_t n) {
+__attribute__((noinline)) void* operator new(std::size_t n) {
   const int remaining = fail_after;
   if (remaining == 0) throw std::bad_alloc();
   if (remaining > 0) fail_after = remaining - 1;
   if (void* p = std::malloc(n ? n : 1)) return p;
   throw std::bad_alloc();
 }
-void operator delete(void* p) noexcept { std::free(p); }
-void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+__attribute__((noinline)) void operator delete(void* p) noexcept { std::free(p); }
+__attribute__((noinline)) void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 int main() {
   std::vector<long long> input(4096);
